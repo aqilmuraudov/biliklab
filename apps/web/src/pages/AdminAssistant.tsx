@@ -83,9 +83,12 @@ export function AdminAssistant({ token, onDraftSaved }: { token: string; onDraft
       const history = next.map(({ role, content: text }) => ({ role, content: text.slice(0, 4000) }));
       const result = await adminKnowledgeApi.askAssistant(token, history, mode, codeContext);
       let searchStatus: string | undefined;
-      if (mode === 'research') {
+      if (mode !== 'code') {
         if (!result.searched) searchStatus = 'Bu cavab üçün internet axtarışı aparılmayıb.';
-        else if (result.sources.length === 0) searchStatus = 'Axtarış aparılıb, amma yoxlamaq üçün mənbə keçidi qaytarılmayıb.';
+        else if (result.sources.length) searchStatus = 'İnternet axtarışı aparılıb.';
+        else searchStatus = result.suggestedLinks.length
+          ? 'İnternet axtarışı aparılıb. Təklif olunan keçidləri yoxla.'
+          : 'İnternet axtarışı aparılıb. Mənbə keçidi qaytarılmayıb.';
       }
       setMessages([...next, { role: 'assistant', mode, content: result.answer, sources: result.sources, suggestedLinks: result.suggestedLinks, knowledgeSources: result.knowledgeSources, searchStatus }]);
       setDraft('');
@@ -100,7 +103,7 @@ export function AdminAssistant({ token, onDraftSaved }: { token: string; onDraft
     <section className="mt-6 rounded-[22px] border border-black/10 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#191916]" aria-labelledby="assistant-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 id="assistant-title" className="font-display text-lg font-bold">AI köməkçi</h2>
-          <p className="mt-1 text-sm text-[#6E6A61] dark:text-[#B9B4AA]">Tədris materialları araşdır və kitabxanadan istifadə et. Proqramı idarə etmək hələ qoşulmayıb.</p></div>
+          <p className="mt-1 text-sm text-[#6E6A61] dark:text-[#B9B4AA]">İnternetdə və Bilik Kitabxanasında axtar. Nəticəni baxış üçün qaralama kimi saxla.</p></div>
         {messages.length > 0 && <button type="button" disabled={busy} onClick={() => setMessages([])} className="text-sm font-semibold text-[#C8531E] disabled:opacity-50">Yeni söhbət</button>}
       </div>
       {messages.length > 0 && <div className="mt-4 max-h-96 space-y-3 overflow-y-auto" aria-live="polite">
@@ -119,8 +122,8 @@ export function AdminAssistant({ token, onDraftSaved }: { token: string; onDraft
           setMessages([]);
           setError('');
         }} className="rounded-xl border border-black/15 bg-transparent p-2 text-sm dark:border-white/20">
-          <option value="chat">Kitabxana və söhbət</option>
-          <option value="research">İnternet araşdırması</option>
+          <option value="chat">Söhbət, internet və kitabxana</option>
+          <option value="research">Ətraflı araşdırma</option>
           <option value="code">Kod təklifi</option>
         </select>
         {mode === 'code' && (

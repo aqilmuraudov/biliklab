@@ -86,7 +86,8 @@ export function AiTutorTab({ token, isPro }: AiTutorTabProps) {
   };
 
   const usedLabel = quota ? `${quota.textUsed}/${quota.textLimit}` : '—';
-  const planLabel = (quota?.plan ?? (isPro ? 'pro' : 'free')) === 'pro' ? 'Pro 15/15' : 'Free 2/2';
+  const plan = (quota?.plan ?? (isPro ? 'pro' : 'free')) === 'pro' ? 'Pro' : 'Pulsuz';
+  const planLabel = quota ? `${plan} · ${quota.textLimit}` : plan;
 
   return (
     <div className="space-y-4">
@@ -107,7 +108,7 @@ export function AiTutorTab({ token, isPro }: AiTutorTabProps) {
           <div className="mt-1.5">
             <Meter
               value={quota?.textUsed ?? 0}
-              max={quota?.textLimit ?? 2}
+              max={Math.max(1, quota?.textLimit ?? 1)}
               color={quota && quota.textRemaining === 0 ? 'var(--status-error)' : 'var(--brand-primary)'}
             />
           </div>

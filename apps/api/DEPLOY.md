@@ -36,6 +36,7 @@ npx wrangler d1 execute biliklab-db --remote --file=./drizzle/0002_user_gender_b
 npx wrangler d1 execute biliklab-db --remote --file=./drizzle/0003_tusi_memory.sql
 npx wrangler d1 execute biliklab-db --remote --file=./drizzle/0004_knowledge_and_auth_security.sql
 npx wrangler d1 execute biliklab-db --remote --env production --file=./drizzle/0005_tusi_settings.sql
+npx wrangler d1 execute biliklab-db --remote --env production --file=./drizzle/0006_tusi_runtime_settings.sql
 
 # Seed initial curriculum, demo student & mock exams (idempotent)
 npx wrangler d1 execute biliklab-db --remote --file=./src/db/seed.sql
@@ -63,7 +64,7 @@ Set non-secret environment variables in `apps/api/wrangler.toml` (`[env.producti
 - `WHATSAPP_BOT_NUMBER = "994XXXXXXXXX"`
 - `EXAM_DATE = "YYYY-MM-DD"` (optional, enables exam countdown on `/dashboard/today`)
 - `AI_MODEL` / `AI_FALLBACK_MODEL` (optional)
-- `MISTRAL_RESEARCH_API_KEY` (secret): enables the admin assistant's web research through Mistral Conversations API. `MISTRAL_RESEARCH_MODEL` optionally overrides `mistral-large-4`. This is separate from the student tutor gateway; ensure the account has Conversations and web-search access. Web research may incur provider charges.
+- `MISTRAL_RESEARCH_API_KEY` (secret): enables both admin chat and research with the Mistral Conversations API and web search. `MISTRAL_RESEARCH_MODEL` optionally overrides `mistral-large-4`. The student tutor uses a separate gateway. Web search may incur provider charges.
 - `ADMIN_CODE_MODEL` (optional): selects a model available on the existing AI gateway for admin code proposals. The student tutor uses its own model setting.
 - `CODE_WORKER_GITHUB_TOKEN` (optional secret): enables the admin-only button that starts the private BilikLab code workflow. Use a fine-grained token for only `aqilmuraudov/biliklab` with repository Actions write permission. GitHub's workflow stores its Mistral model key separately.
 

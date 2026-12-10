@@ -362,16 +362,48 @@ export interface TusiSettingsRevision {
   revision: number;
   teachingGuidance: string;
   changedAt: string | null;
+  config?: TusiConfig;
+}
+
+export type TusiConfigValue = boolean | number | string | null | {
+  [key: string]: TusiConfigValue;
+};
+export type TusiConfig = Record<string, TusiConfigValue>;
+export interface TusiModelAvailability {
+  gatewayConfigured: boolean;
+  workersAiConfigured: boolean;
+  defaultGatewayModel: string;
+  defaultWorkersAiModel: string;
+}
+
+export interface TusiKnowledgePreview {
+  matches: Array<{ id: string; subjectId: string; sourceRef: string; content: string }>;
+  subjects: Array<{ id: SubjectId; title: string; documents: number; chunks: number }>;
+  context: Array<{ label: string; description: string }>;
 }
 
 export const adminKnowledgeApi = {
   queueCodeWorkflow: (token: string, task: string, files: string[]) =>
     adminRequest<{ url: string }>('/admin/code-workflow', { method: 'POST', token, jsonBody: { task, files } }),
   getTusiSettings: (token: string) =>
-    adminRequest<{ current: TusiSettingsRevision; history: TusiSettingsRevision[] }>('/admin/tusi-settings', { token }),
-  updateTusiSettings: (token: string, teachingGuidance: string, expectedRevision: number) =>
+    adminRequest<{
+      current: TusiSettingsRevision;
+      history: TusiSettingsRevision[];
+      defaults: TusiSettingsRevision;
+      modelAvailability: TusiModelAvailability;
+      enforcement?: { systemGuard: string; responseGuard: string };
+    }>('/admin/tusi-settings', { token }),
+  updateTusiSettings: (token: string, teachingGuidance: string, expectedRevision: number, config?: TusiConfig) =>
     adminRequest<TusiSettingsRevision>('/admin/tusi-settings', {
-      token, method: 'PATCH', jsonBody: { teachingGuidance, expectedRevision },
+      token, method: 'PATCH', jsonBody: { teachingGuidance, expectedRevision, config },
+    }),
+  previewTusiKnowledge: (token: string, query: string, config?: TusiConfig) =>
+    adminRequest<TusiKnowledgePreview>('/admin/tusi-knowledge-preview', {
+      token, method: 'POST', jsonBody: { query, config },
+    }),
+  previewTusiPrompt: (token: string, teachingGuidance: string, config: TusiConfig, mode: 'concept_qa' | 'hint', query: string) =>
+    adminRequest<{ prompt: string }>('/admin/tusi-prompt-preview', {
+      token, method: 'POST', jsonBody: { teachingGuidance, config, mode, query },
     }),
   askAssistant: (token: string, messages: Array<{ role: 'user' | 'assistant'; content: string }>, mode: 'chat' | 'research' | 'code', codeContext?: string): Promise<{ answer: string; searched: boolean; sources: Array<{title: string; url: string}>; suggestedLinks: string[]; knowledgeSources: Array<{id: string; sourceRef: string; subjectId: string}> }> =>
     adminRequest('/admin/assistant', { method: 'POST', token, jsonBody: { messages, mode, codeContext }, timeoutMs: 65000 }),

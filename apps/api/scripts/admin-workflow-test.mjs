@@ -42,7 +42,8 @@ const worker = new Miniflare({
 
 try {
   const db = await worker.getD1Database('DB');
-  for (const file of ['0000_init.sql', '0004_knowledge_and_auth_security.sql', '0005_tusi_settings.sql']) {
+  for (const file of ['0000_init.sql', '0001_promo_redemptions.sql', '0002_user_gender_birth_year.sql',
+    '0003_tusi_memory.sql', '0004_knowledge_and_auth_security.sql', '0005_tusi_settings.sql', '0006_tusi_runtime_settings.sql']) {
     const sql = await readFile(new URL(`../drizzle/${file}`, import.meta.url), 'utf8');
     const statements = sql.replace(/^\s*--.*$/gm, '').split(';').map((statement) => statement.trim()).filter(Boolean);
     for (const statement of statements) await db.prepare(statement).run();
@@ -52,6 +53,7 @@ try {
 
   const token = (role) => signJwt({ sub: 'admin-test', studentUid: 'BL-TEST', role }, jwtSecret, 60);
   const adminToken = await token('admin');
+  const studentToken = await token('student');
   const send = (route, method, authorization, body) => worker.dispatchFetch(`https://worker.example.test/api/v1/admin${route}`, {
     method,
     headers: { Origin: origin, Authorization: `Bearer ${authorization}`, ...(typeof body === 'string' && { 'Content-Type': 'application/json' }) },
@@ -60,16 +62,41 @@ try {
 
   assert.equal((await send('/tusi-settings', 'GET', await token('student'))).status, 403);
   assert.equal((await send('/tusi-settings', 'GET', await token('editor'))).status, 403);
-  const initial = await send('/tusi-settings', 'GET', adminToken);
-  assert.equal((await initial.json()).current.revision, 0);
-  const update = (guidance, expectedRevision) => send('/tusi-settings', 'PATCH', adminToken,
-    JSON.stringify({ teachingGuidance: guidance, expectedRevision }));
-  const published = await update('Use a simple example.', 0);
+  const initial = await (await send('/tusi-settings', 'GET', adminToken)).json();
+  assert.equal(initial.current.revision, 0);
+  assert.ok(initial.current.config.prompts.basePersona.length);
+  const update = (guidance, expectedRevision, config) => send('/tusi-settings', 'PATCH', adminToken,
+    JSON.stringify({ teachingGuidance: guidance, expectedRevision, config }));
+  const changedConfig = structuredClone(initial.current.config);
+  changedConfig.generation.temperature = 0.72;
+  changedConfig.prompts.basePersona = 'Explain using a simple classroom example.';
+  changedConfig.knowledge.enabled = false;
+  changedConfig.quota.freeTextDailyLimit = 7;
+  const published = await update('Use a simple example.', 0, changedConfig);
   assert.equal(published.status, 200);
   const active = await published.json();
   assert.equal(active.teachingGuidance, 'Use a simple example.');
+  assert.deepEqual(active.config, changedConfig);
+  const studentResponse = await worker.dispatchFetch('https://worker.example.test/api/v1/ai/tutor', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${studentToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ interactionType: 'concept_qa', userPrompt: 'How do I solve a quadratic equation?' }),
+  });
+  const studentAnswer = await studentResponse.json();
+  assert.equal(studentResponse.status, 200, JSON.stringify(studentAnswer));
+  assert.equal(studentAnswer.quota.textLimit, 7);
+  assert.equal(providerRequest.temperature, 0.72);
+  assert.match(providerRequest.messages[0].content, /Explain using a simple classroom example/);
+  const promptPreview = await send('/tusi-prompt-preview', 'POST', adminToken, JSON.stringify({
+    teachingGuidance: 'Custom preview guidance', config: changedConfig, mode: 'hint',
+  }));
+  assert.equal(promptPreview.status, 200);
+  const { prompt } = await promptPreview.json();
+  assert.match(prompt, /Custom preview guidance/);
+  assert.match(prompt, /classroom example/);
+  assert.doesNotMatch(prompt, /Admin Test/);
   assert.equal((await update('Stale change.', 0)).status, 409);
-  assert.equal((await update('', active.revision)).status, 200);
+  assert.equal((await update('', active.revision, initial.defaults.config)).status, 200);
   const history = await (await send('/tusi-settings', 'GET', adminToken)).json();
   assert.deepEqual(history.history.map((item) => item.teachingGuidance), ['', 'Use a simple example.']);
 
@@ -98,8 +125,17 @@ try {
     messages: [{ role: 'user', content: 'quadratic' }],
   }));
   assert.equal(chat.status, 200);
-  assert.ok((await chat.json()).knowledgeSources.length);
-  assert.match(providerRequest.messages[0].content, /quadratic equation/);
+  const chatResult = await chat.json();
+  assert.equal(chatResult.searched, true);
+  assert.ok(chatResult.knowledgeSources.length);
+  assert.match(providerRequest.instructions, /quadratic equation/);
+  assert.deepEqual(providerRequest.tools, [{ type: 'web_search' }]);
+  const preview = await send('/tusi-knowledge-preview', 'POST', adminToken, JSON.stringify({ query: 'quadratic' }));
+  assert.ok((await preview.json()).matches.length);
+  const disabledPreview = await send('/tusi-knowledge-preview', 'POST', adminToken, JSON.stringify({
+    query: 'quadratic', config: changedConfig,
+  }));
+  assert.deepEqual((await disabledPreview.json()).matches, []);
   const code = await send('/assistant', 'POST', adminToken, JSON.stringify({
     mode: 'code',
     messages: [{ role: 'user', content: 'Improve the function name.' }],

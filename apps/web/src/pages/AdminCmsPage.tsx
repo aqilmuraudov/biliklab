@@ -260,6 +260,8 @@ function toChunkDrafts(chunks: KnowledgeChunkDto[]): EditableChunkDraft[] {
 
 /** `/admin` — Tusi Admin Bilik Kitabxanası */
 export function AdminCmsPage() {
+  const [workspace, setWorkspace] = useState<'assistant' | 'settings' | 'library'>('assistant');
+  const [openedSettings, setOpenedSettings] = useState(false);
   const [token, setToken] = useState<string | null>(() => readAdminSessionToken());
   const [adminName, setAdminName] = useState<string | null>(() => readAdminSessionName());
 
@@ -901,14 +903,36 @@ export function AdminCmsPage() {
           </div>
         </section>
 
+        <nav aria-label="Admin panelinin bölmələri" className="mt-5 flex flex-wrap gap-2 border-b border-black/10 pb-3 dark:border-white/10">
+          {([
+            ['assistant', 'AI köməkçi'],
+            ['settings', 'Tusi idarəetməsi'],
+            ['library', 'Bilik kitabxanası'],
+          ] as const).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={workspace === id}
+              onClick={() => {
+                setWorkspace(id);
+                if (id === 'settings') setOpenedSettings(true);
+              }}
+              className={`rounded-xl border px-4 py-2.5 text-sm font-semibold ${workspace === id ? 'border-[#C24C1B] bg-[#C24C1B] text-white' : 'border-black/15 bg-white dark:border-white/15 dark:bg-white/5'}`}>
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div hidden={workspace !== 'assistant'}>
         <AdminAssistant token={token} onDraftSaved={(id, subject) => {
           if (subject === activeSubject) void loadDocuments(token, subject);
           handlePickSubject(subject);
+          setWorkspace('library');
           void openDocumentReview(token, id);
           void loadSummary(token);
         }} />
-        <AdminTusiSettings token={token} />
+        </div>
+        <div hidden={workspace !== 'settings'}>
+          {openedSettings && <AdminTusiSettings token={token} onOpenLibrary={() => setWorkspace('library')} />}
+        </div>
 
+        <div hidden={workspace !== 'library'}>
         {summaryError ? (
           <div className="mt-4">
             <InlineAlert
@@ -1542,6 +1566,7 @@ export function AdminCmsPage() {
             </div>
           </section>
         )}
+        </div>
       </main>
     </div>
   );

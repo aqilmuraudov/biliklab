@@ -4,7 +4,7 @@ export type ResearchSource = { title: string; url: string };
 export function parseResearchResponse(data: unknown): { answer: string; sources: ResearchSource[]; suggestedLinks: string[]; searched: boolean } {
   const payload = data as { outputs?: Array<{ type?: string; name?: string; content?: unknown }> };
   const outputs = Array.isArray(payload?.outputs) ? payload.outputs : [];
-  const searched = outputs.some((item) => item.type === 'tool.execution' && item.name === 'web_search');
+  const toolExecution = outputs.some((item) => item.type === 'tool.execution' && item.name === 'web_search');
   const texts: string[] = [];
   const sources: ResearchSource[] = [];
   for (const item of outputs) {
@@ -22,6 +22,8 @@ export function parseResearchResponse(data: unknown): { answer: string; sources:
     }
   }
   const answer = texts.join('').trim();
+  // Tool references only appear after a real web search, so they also count as tool use.
+  const searched = toolExecution || sources.length > 0;
   const suggestedLinks: string[] = [];
   if (searched && !sources.length) {
     for (const candidate of answer.match(/https:\/\/[^\s<>"`\])]+/g) ?? []) {
