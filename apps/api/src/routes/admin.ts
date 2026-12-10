@@ -43,6 +43,47 @@ const settingsInput = z.object({
   expectedRevision: z.number().int().nonnegative(),
 });
 
+const codeWorkerInput = z.object({
+  task: z.string().trim().min(1).max(4000),
+  files: z.array(z.string().trim().max(240).regex(
+    /^(?:apps\/(?:api|web)\/src|packages\/shared\/src)\/(?:[\w.-]+\/)*[\w.-]+\.(?:tsx?|jsx?|css)$/,
+  ).refine((file) => !file.split('/').some((part) => part === '.' || part === '..'))).min(1).max(5),
+});
+
+const codeWorkerUrl = 'https://github.com/aqilmuraudov/biliklab/actions';
+
+adminRoutes.post('/code-workflow', requireAllowedAdminOrigin, requireAuth, requireOwnerRole,
+  rateLimit({ keyPrefix: 'admin-code-workflow', limit: 3, windowSeconds: 300 }), async (c) => {
+    const input = await parseJsonBody(c, codeWorkerInput);
+    if (!c.env.CODE_WORKER_GITHUB_TOKEN) {
+      throw new AppError(503, 'CODE_WORKER_NOT_CONFIGURED', 'Birbaşa göndəriş üçün GitHub bağlantısı qurulmayıb. İş axınını GitHub-da başlada bilərsən.');
+    }
+    let response: Response;
+    try {
+      response = await fetch('https://api.github.com/repos/aqilmuraudov/biliklab/actions/workflows/tusi-code-worker.yml/dispatches', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${c.env.CODE_WORKER_GITHUB_TOKEN}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          'User-Agent': 'Tusi-Admin',
+          'X-GitHub-Api-Version': '2026-03-10',
+        },
+        body: JSON.stringify({ ref: 'main', inputs: { task: input.task, files: input.files.join(',') } }),
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch {
+      throw new AppError(502, 'CODE_WORKER_UNAVAILABLE', 'GitHub-a qoşulmaq alınmadı. Təkrar göndərməzdən əvvəl iş axınlarına bax.');
+    }
+    if (!response.ok) {
+      throw new AppError(502, 'CODE_WORKER_UNAVAILABLE', 'GitHub tapşırığı qəbul etmədi.');
+    }
+    const data = response.status === 204 ? null : await response.json() as { workflow_run_id?: number };
+    return c.json({
+      url: data?.workflow_run_id ? `${codeWorkerUrl}/runs/${data.workflow_run_id}` : `${codeWorkerUrl}/workflows/tusi-code-worker.yml`,
+    });
+  });
+
 adminRoutes.get('/tusi-settings', requireAllowedAdminOrigin, requireAuth, requireOwnerRole, async (c) => {
   const history = await readTusiSettingsHistory(c.env.DB);
   return c.json({ current: history[0] ?? defaultTusiSettings, history });

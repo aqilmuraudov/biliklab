@@ -41,6 +41,7 @@ export interface Env {
   MISTRAL_RESEARCH_API_KEY?: string;
   MISTRAL_RESEARCH_MODEL?: string;
   ADMIN_CODE_MODEL?: string;
+  CODE_WORKER_GITHUB_TOKEN?: string;
   AI_MODEL?: string;
   AI_FALLBACK_MODEL?: string;
   WHATSAPP_APP_SECRET?: string;

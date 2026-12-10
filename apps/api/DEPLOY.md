@@ -65,6 +65,7 @@ Set non-secret environment variables in `apps/api/wrangler.toml` (`[env.producti
 - `AI_MODEL` / `AI_FALLBACK_MODEL` (optional)
 - `MISTRAL_RESEARCH_API_KEY` (secret): enables the admin assistant's web research through Mistral Conversations API. `MISTRAL_RESEARCH_MODEL` optionally overrides `mistral-large-4`. This is separate from the student tutor gateway; ensure the account has Conversations and web-search access. Web research may incur provider charges.
 - `ADMIN_CODE_MODEL` (optional): selects a model available on the existing AI gateway for admin code proposals. The student tutor uses its own model setting.
+- `CODE_WORKER_GITHUB_TOKEN` (optional secret): enables the admin-only button that starts the private BilikLab code workflow. Use a fine-grained token for only `aqilmuraudov/biliklab` with repository Actions write permission. GitHub's workflow stores its Mistral model key separately.
 
 Set encrypted secrets via Wrangler (`--env production`):
 

@@ -12,11 +12,29 @@ export function AdminAssistant({ token, onDraftSaved }: { token: string; onDraft
   const [error, setError] = useState('');
   const [mode, setMode] = useState<Mode>('chat');
   const [codeFile, setCodeFile] = useState<File | null>(null);
+  const [repoFiles, setRepoFiles] = useState('');
+  const [runUrl, setRunUrl] = useState('');
   const [material, setMaterial] = useState('');
   const [materialTitle, setMaterialTitle] = useState('');
   const [subject, setSubject] = useState<SubjectId>('math');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+
+  async function queueRepoTask() {
+    const files = repoFiles.split(',').map((file) => file.trim()).filter(Boolean);
+    if (!draft.trim() || !files.length || busy) return;
+    setBusy(true);
+    setError('');
+    setRunUrl('');
+    try {
+      const result = await adminKnowledgeApi.queueCodeWorkflow(token, draft.trim(), files);
+      setRunUrl(result.url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Kod işi başlamadı.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function prepareMaterial(message: Message) {
     const sources = message.sources?.map(({ title, url }) => `- ${title}: ${url}`) ?? [];
@@ -115,6 +133,16 @@ export function AdminAssistant({ token, onDraftSaved }: { token: string; onDraft
               target="_blank" rel="noopener noreferrer" className="text-sm font-semibold underline">
               Repo üzərində kod işi və testlər
             </a>
+            <label className="block text-sm">
+              Repoda fayl yolları (vergüllə ayır)
+              <input value={repoFiles} onChange={(event) => setRepoFiles(event.target.value)} maxLength={1200}
+                placeholder="apps/web/src/lib/formatText.ts" className="mt-1 block w-full rounded-xl border bg-transparent p-2" />
+            </label>
+            <button type="button" disabled={busy || !draft.trim() || !repoFiles.trim()}
+              onClick={() => void queueRepoTask()} className="block text-sm font-semibold underline disabled:opacity-50">
+              Repoda dəyişiklik təklifi və test hazırla
+            </button>
+            {runUrl && <a href={runUrl} target="_blank" rel="noopener noreferrer" className="block text-sm font-semibold underline">İşin vəziyyətinə bax</a>}
           </div>
         )}
         <label htmlFor="assistant-message" className="block text-sm font-semibold">Tapşırığın</label>

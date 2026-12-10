@@ -365,6 +365,8 @@ export interface TusiSettingsRevision {
 }
 
 export const adminKnowledgeApi = {
+  queueCodeWorkflow: (token: string, task: string, files: string[]) =>
+    adminRequest<{ url: string }>('/admin/code-workflow', { method: 'POST', token, jsonBody: { task, files } }),
   getTusiSettings: (token: string) =>
     adminRequest<{ current: TusiSettingsRevision; history: TusiSettingsRevision[] }>('/admin/tusi-settings', { token }),
   updateTusiSettings: (token: string, teachingGuidance: string, expectedRevision: number) =>
