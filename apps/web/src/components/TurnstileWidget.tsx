@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
 
 const TURNSTILE_SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+const PRODUCTION_SITE_KEY = '0x4AAAAAAGowyVpgxyIFz2XT';
+const PRODUCTION_HOSTS = new Set(['biliklab.pages.dev', 'maplayworks.cv']);
 
 interface TurnstileRenderOptions {
   sitekey: string;
@@ -76,12 +78,11 @@ function loadTurnstileScript(): Promise<TurnstileApi> {
 }
 
 export function getTurnstileSiteKey(): string | null {
-  const raw = import.meta.env.VITE_TURNSTILE_SITE_KEY;
-  if (typeof raw !== 'string') {
-    return null;
-  }
-  const trimmed = raw.trim();
-  return trimmed.length > 0 ? trimmed : null;
+  const configuredKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim();
+  if (configuredKey) return configuredKey;
+  return typeof window !== 'undefined' && PRODUCTION_HOSTS.has(window.location.hostname)
+    ? PRODUCTION_SITE_KEY
+    : null;
 }
 
 export interface TurnstileWidgetProps {
@@ -92,7 +93,7 @@ export interface TurnstileWidgetProps {
 
 /**
  * Cloudflare Turnstile explicit widget.
- * `VITE_TURNSTILE_SITE_KEY` təyin edilmədikdə girişi bloklamadan dürüst status nişanı göstərir.
+ * Canlı domenlər üçün standart açardan, digər mühitlər üçün build ayarından istifadə edir.
  */
 export function TurnstileWidget({ onToken, onExpire, resetSignal = 0 }: TurnstileWidgetProps) {
   const siteKey = getTurnstileSiteKey();
@@ -180,7 +181,7 @@ export function TurnstileWidget({ onToken, onExpire, resetSignal = 0 }: Turnstil
       <div className="flex items-center gap-2 rounded-2xl border border-[#2FB466]/25 bg-[#2FB466]/[0.08] px-3.5 py-2.5 text-[12px] text-ink">
         <ShieldCheck size={15} strokeWidth={2} className="shrink-0 text-[#2FB466]" />
         <span className="leading-snug">
-          Cloudflare Turnstile site key gözlənilir — bazadan admin girişi aktivdir
+          Bu mühit üçün Cloudflare təhlükəsizlik yoxlaması qurulmayıb.
         </span>
       </div>
     );
