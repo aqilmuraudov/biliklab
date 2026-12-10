@@ -3,7 +3,7 @@ import type { SubjectId } from '@biliklab/shared';
 import { adminKnowledgeApi } from '../lib/adminKnowledgeApi';
 
 type Mode = 'chat' | 'research' | 'code';
-type Message = { role: 'user' | 'assistant'; content: string; mode?: Mode; sources?: Array<{title: string; url: string}>; knowledgeSources?: Array<{id: string; sourceRef: string; subjectId: string}>; searchStatus?: string };
+type Message = { role: 'user' | 'assistant'; content: string; mode?: Mode; sources?: Array<{title: string; url: string}>; suggestedLinks?: string[]; knowledgeSources?: Array<{id: string; sourceRef: string; subjectId: string}>; searchStatus?: string };
 
 export function AdminAssistant({ token, onDraftSaved }: { token: string; onDraftSaved: (id: string, subject: SubjectId) => void }) {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -87,7 +87,7 @@ export function AdminAssistant({ token, onDraftSaved }: { token: string; onDraft
         if (!result.searched) searchStatus = 'Bu cavab üçün internet axtarışı aparılmayıb.';
         else if (result.sources.length === 0) searchStatus = 'Axtarış aparılıb, amma yoxlamaq üçün mənbə keçidi qaytarılmayıb.';
       }
-      setMessages([...next, { role: 'assistant', mode, content: result.answer, sources: result.sources, knowledgeSources: result.knowledgeSources, searchStatus }]);
+      setMessages([...next, { role: 'assistant', mode, content: result.answer, sources: result.sources, suggestedLinks: result.suggestedLinks, knowledgeSources: result.knowledgeSources, searchStatus }]);
       setDraft('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Cavab alınmadı. Yenidən cəhd et.');
@@ -107,6 +107,7 @@ export function AdminAssistant({ token, onDraftSaved }: { token: string; onDraft
         {messages.map((message, index) => <div key={index} className="rounded-2xl bg-[#FBFAF8] p-3 text-sm dark:bg-white/5"><strong>{message.role === 'user' ? 'Sən' : 'Köməkçi'}</strong><p className="mt-1 whitespace-pre-wrap break-words">{message.content}</p>
           {message.searchStatus && <p className="mt-2 text-xs">{message.searchStatus}</p>}
           {!!message.sources?.length && <div className="mt-2"><strong>Mənbələr</strong><ul className="list-inside list-disc">{message.sources.map((source) => <li key={source.url}><a className="text-[#C8531E] underline" href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a></li>)}</ul></div>}
+          {!!message.suggestedLinks?.length && <div className="mt-2"><strong>Yoxlamaq üçün keçidlər</strong><ul>{message.suggestedLinks.map((url) => <li key={url}><a className="break-all text-[#C8531E] underline" href={url} target="_blank" rel="noopener noreferrer">{url}</a></li>)}</ul></div>}
           {!!message.knowledgeSources?.length && <div className="mt-2"><strong>İstifadəyə təqdim edilmiş kitabxana hissələri</strong><ul className="list-inside list-disc">{message.knowledgeSources.map((source) => <li key={source.id}>{source.sourceRef || source.subjectId}</li>)}</ul></div>}
           {message.role === 'assistant' && message.mode !== 'code' && <button type="button" disabled={saving} onClick={() => prepareMaterial(message)} className="mt-2 font-semibold underline">Qaralama hazırla</button>}
         </div>)}

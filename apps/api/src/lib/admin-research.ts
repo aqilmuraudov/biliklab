@@ -1,7 +1,7 @@
 export type ResearchSource = { title: string; url: string };
 
 // Only provider-returned tool references are presented as sources.
-export function parseResearchResponse(data: unknown): { answer: string; sources: ResearchSource[]; searched: boolean } {
+export function parseResearchResponse(data: unknown): { answer: string; sources: ResearchSource[]; suggestedLinks: string[]; searched: boolean } {
   const payload = data as { outputs?: Array<{ type?: string; name?: string; content?: unknown }> };
   const outputs = Array.isArray(payload?.outputs) ? payload.outputs : [];
   const searched = outputs.some((item) => item.type === 'tool.execution' && item.name === 'web_search');
@@ -21,5 +21,17 @@ export function parseResearchResponse(data: unknown): { answer: string; sources:
       } catch { /* Ignore invalid provider references. */ }
     }
   }
-  return { answer: texts.join('').trim(), sources, searched };
+  const answer = texts.join('').trim();
+  const suggestedLinks: string[] = [];
+  if (searched && !sources.length) {
+    for (const candidate of answer.match(/https:\/\/[^\s<>"`\])]+/g) ?? []) {
+      try {
+        const url = new URL(candidate.replace(/[.,;!?]+$/, ''));
+        if (url.username || url.password || suggestedLinks.includes(url.href)) continue;
+        suggestedLinks.push(url.href);
+        if (suggestedLinks.length >= 8) break;
+      } catch { /* Ignore malformed links in free text. */ }
+    }
+  }
+  return { answer, sources, suggestedLinks, searched };
 }

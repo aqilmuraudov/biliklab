@@ -174,7 +174,7 @@ adminRoutes.post('/assistant', requireAllowedAdminOrigin, requireAuth, requireOw
     const data = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
     const answer = data.choices?.[0]?.message?.content?.trim();
     if (!answer) throw new AppError(502, 'AI_EMPTY', 'AI boş cavab qaytardı.');
-    return c.json({ answer, knowledgeSources: knowledge.map((chunk) => ({ id: chunk.id, sourceRef: chunk.sourceRef, subjectId: chunk.subjectId })), sources: [], searched: false });
+    return c.json({ answer, knowledgeSources: knowledge.map((chunk) => ({ id: chunk.id, sourceRef: chunk.sourceRef, subjectId: chunk.subjectId })), sources: [], suggestedLinks: [], searched: false });
   });
 
 adminRoutes.get('/overview', requireAuth, requireAdmin, async (c) => {

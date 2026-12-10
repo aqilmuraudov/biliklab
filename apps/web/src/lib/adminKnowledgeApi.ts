@@ -373,7 +373,7 @@ export const adminKnowledgeApi = {
     adminRequest<TusiSettingsRevision>('/admin/tusi-settings', {
       token, method: 'PATCH', jsonBody: { teachingGuidance, expectedRevision },
     }),
-  askAssistant: (token: string, messages: Array<{ role: 'user' | 'assistant'; content: string }>, mode: 'chat' | 'research' | 'code', codeContext?: string): Promise<{ answer: string; searched: boolean; sources: Array<{title: string; url: string}>; knowledgeSources: Array<{id: string; sourceRef: string; subjectId: string}> }> =>
+  askAssistant: (token: string, messages: Array<{ role: 'user' | 'assistant'; content: string }>, mode: 'chat' | 'research' | 'code', codeContext?: string): Promise<{ answer: string; searched: boolean; sources: Array<{title: string; url: string}>; suggestedLinks: string[]; knowledgeSources: Array<{id: string; sourceRef: string; subjectId: string}> }> =>
     adminRequest('/admin/assistant', { method: 'POST', token, jsonBody: { messages, mode, codeContext }, timeoutMs: 65000 }),
   adminLogin: (input: AdminLoginInput): Promise<AdminLoginResponse> => {
     const body: Record<string, string> = {
