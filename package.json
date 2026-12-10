@@ -1,0 +1,16 @@
+{
+  "name": "biliklab-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@11.19.0",
+  "scripts": {
+    "dev:api": "pnpm --filter @biliklab/api dev",
+    "dev:mobile": "pnpm --filter @biliklab/mobile start",
+    "dev:web": "pnpm --filter @biliklab/web dev",
+    "build:web": "pnpm --filter @biliklab/web build",
+    "typecheck": "pnpm -r typecheck",
+    "test:shared": "pnpm --filter @biliklab/shared test",
+    "db:migrate:local": "pnpm --filter @biliklab/api db:migrate:local",
+    "db:seed:local": "pnpm --filter @biliklab/api db:seed:local"
+  }
+}

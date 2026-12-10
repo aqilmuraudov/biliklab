@@ -1,0 +1,1071 @@
+-- =============================================================================
+-- BilikLab — Phase 1 Buraxılış Seed Data (Idempotent: INSERT OR IGNORE)
+-- =============================================================================
+
+-- -----------------------------------------------------------------------------
+-- 1. FƏNLƏR (3 Buraxılış fənni)
+-- -----------------------------------------------------------------------------
+INSERT OR IGNORE INTO subjects (id, name_az, short_name_az, icon_name, accent_hex, exam_stage, applicable_groups_json, is_active, sort_order) VALUES
+  ('math', 'Riyaziyyat', 'Riyaziyyat', 'calculator', '#2563EB', 'both', '[1,2,3,4,5]', 1, 1),
+  ('az_lang', 'Azərbaycan dili', 'Az. dili', 'book-open', '#0D9488', 'both', '[1,2,3,4,5]', 1, 2),
+  ('english', 'İngilis dili', 'İngilis dili', 'globe', '#7C3AED', 'both', '[1,2,3,4,5]', 1, 3);
+
+-- -----------------------------------------------------------------------------
+-- 2. BÖLMƏLƏR (Hər fənn üçün 2 bölmə = 6 bölmə)
+-- -----------------------------------------------------------------------------
+INSERT OR IGNORE INTO units (id, subject_id, grade, title_az, description_az, sort_order, is_published) VALUES
+  ('unit_math_algebra_base', 'math', 0, 'Ədədlər və Cəbri İfadələr (Baza & Təməl)', '5–8-ci sinif baza körpüsü və cəbri çevirmələr', 1, 1),
+  ('unit_math_equations', 'math', 9, 'Tənliklər və Bərabərsizliklər', 'Xətti, kvadrat tənliklər, Vieta teoremi və sistemlər', 2, 1),
+  ('unit_az_phonetics_lexis', 'az_lang', 0, 'Fonetika və Leksika', 'Səs sistemi, ahəng qanunu, sözün leksik və qrammatik mənası', 1, 1),
+  ('unit_az_morphology_syntax', 'az_lang', 10, 'Morfologiya və Sintaksis', 'Nitq hissələri, söz birləşmələri və cümlə üzvləri', 2, 1),
+  ('unit_en_grammar_core', 'english', 0, 'Core Grammar & Tenses', 'Articles, pronouns, and core English verb tenses for DİM Buraxılış', 1, 1),
+  ('unit_en_reading_usage', 'english', 11, 'Modals, Passive Voice & Reading', 'Modal verbs, passive constructions, and DİM reading comprehension', 2, 1);
+
+-- -----------------------------------------------------------------------------
+-- 3. MÖVZULAR (14 mövzu — 5–8-ci sinif Baza Körpüsü + 9–11-ci sinif DİM)
+-- -----------------------------------------------------------------------------
+INSERT OR IGNORE INTO topics (id, unit_id, subject_id, title_az, slug, summary_az, foundation_grade, is_foundation_bridge, prerequisite_topic_ids_json, difficulty, estimated_minutes, dim_frequency, is_free_preview, sort_order, is_published) VALUES
+  -- Math: Unit 1 (3 topics, 2 foundation bridge)
+  ('math_fractions', 'unit_math_algebra_base', 'math', 'Adi və onluq kəsrlər (Baza Körpüsü)', 'math-fractions', 'Kəsrlərin toplanması, çıxılması, vurulması, bölünməsi və faizə keçid.', 6, 1, '[]', 1, 6, 3, 1, 1, 1),
+  ('math_powers_roots', 'unit_math_algebra_base', 'math', 'Qüvvət və kvadrat kök (Baza Körpüsü)', 'math-powers-roots', 'Natural və tam üstlü qüvvətin xassələri, hesabi kvadrat kök.', 7, 1, '["math_fractions"]', 1, 7, 3, 1, 2, 1),
+  ('math_identities', 'unit_math_algebra_base', 'math', 'Müxtəsər vurma düsturları', 'math-identities', 'Kvadratlar fərqi, cəmin və fərqin kvadratı, vuruqlara ayırma.', 8, 1, '["math_powers_roots"]', 2, 8, 3, 1, 3, 1),
+
+  -- Math: Unit 2 (3 topics referencing foundation bridge prerequisites)
+  ('math_linear_eq', 'unit_math_equations', 'math', 'Xətti tənliklər və tənliklər sistemi', 'math-linear-eq', 'Birdəyişənli xətti tənliklər və ikidəyişənli sistemlərin həll üsulları.', 9, 0, '["math_fractions"]', 1, 8, 3, 1, 1, 1),
+  ('math_quadratic', 'unit_math_equations', 'math', 'Kvadrat tənliklər və Vieta teoremi', 'math-quadratic', 'Diskriminant düsturu, köklərin sayı, natamam kvadrat tənliklər və Vieta teoremi.', 9, 0, '["math_powers_roots","math_identities"]', 2, 10, 3, 1, 2, 1),
+  ('math_inequalities', 'unit_math_equations', 'math', 'Xətti və kvadrat bərabərsizliklər', 'math-inequalities', 'İntervallar metodu və bərabərsizliklər sisteminin həlli.', 10, 0, '["math_quadratic"]', 3, 12, 3, 0, 3, 1),
+
+  -- Az Lang: Unit 1 (2 topics)
+  ('az_phonetics', 'unit_az_phonetics_lexis', 'az_lang', 'Saitlər, samitlər və ahəng qanunu', 'az-phonetics', 'Sait və samitlərin təsnifatı, heca, vurğu və ahəng qanunu (Baza Körpüsü).', 6, 1, '[]', 1, 7, 3, 1, 1, 1),
+  ('az_lexicology', 'unit_az_phonetics_lexis', 'az_lang', 'Sözün leksik mənası, omonim və sinonimlər', 'az-lexicology', 'Həqiqi və məcazi məna, çoxmənalı sözlər, omonim, sinonim və antonimlər.', 9, 0, '["az_phonetics"]', 2, 8, 3, 1, 2, 1),
+
+  -- Az Lang: Unit 2 (2 topics)
+  ('az_noun_cases', 'unit_az_morphology_syntax', 'az_lang', 'İsim və ismin halları', 'az-noun-cases', 'İsmin quruluşca növləri, mənsubiyyət və hal şəkilçilərinin yazılışı.', 9, 0, '["az_phonetics"]', 2, 9, 3, 1, 1, 1),
+  ('az_sentence_members', 'unit_az_morphology_syntax', 'az_lang', 'Cümlənin baş və ikinci dərəcəli üzvləri', 'az-sentence-members', 'Mübtəda, xəbər, tamamlıq, təyin və zərfliyin DİM suallarında fərqləndirilməsi.', 10, 0, '["az_noun_cases"]', 3, 10, 3, 0, 2, 1),
+
+  -- English: Unit 1 (2 topics)
+  ('en_articles_pronouns', 'unit_en_grammar_core', 'english', 'Articles & Pronouns (Baza Körpüsü)', 'en-articles-pronouns', 'Definite/indefinite articles (a, an, the, zero) and personal/possessive pronouns.', 7, 1, '[]', 1, 6, 3, 1, 1, 1),
+  ('en_tenses', 'unit_en_grammar_core', 'english', 'English Verb Tenses (Simple, Continuous, Perfect)', 'en-tenses', 'Time markers and tense agreement rules frequently tested in DİM Buraxılış.', 9, 0, '["en_articles_pronouns"]', 2, 10, 3, 1, 2, 1),
+
+  -- English: Unit 2 (2 topics)
+  ('en_passive_voice', 'unit_en_reading_usage', 'english', 'Passive Voice', 'en-passive-voice', 'Transforming active sentences into passive across all DİM tenses.', 10, 0, '["en_tenses"]', 2, 9, 3, 1, 1, 1),
+  ('en_modals', 'unit_en_reading_usage', 'english', 'Modal Verbs & Equivalents', 'en-modals', 'Can/could, must/have to, may/might, should and their tense equivalents.', 11, 0, '["en_tenses"]', 2, 9, 3, 0, 2, 1);
+
+-- -----------------------------------------------------------------------------
+-- 4. MİKRO-DƏRS KARTLARI (Flagship mövzu: math_quadratic — 5 kart)
+-- -----------------------------------------------------------------------------
+INSERT OR IGNORE INTO lesson_cards (id, topic_id, card_type, title_az, body_markdown, latex_formulas_json, checkpoint_json, media_r2_key, audio_r2_key, sort_order) VALUES
+  (
+    'card_quad_01_concept',
+    'math_quadratic',
+    'concept',
+    'Kvadrat tənlik nədir?',
+    'Şəkli **$ax^2 + bx + c = 0$** (burada $a \neq 0$) olan tənliyə **kvadrat tənlik** deyilir.\n\n- **$a$** — baş əmsal ($x^2$-ın əmsalı)\n- **$b$** — ikinci əmsal ($x$-in əmsalı)\n- **$c$** — sərbəst hədd\n\nƏgər $b = 0$ və ya $c = 0$ olarsa, tənlik **natamam kvadrat tənlik** adlanır (məsələn: $3x^2 - 12 = 0$).',
+    '["ax^2 + bx + c = 0, \\quad a \\neq 0"]',
+    NULL,
+    NULL,
+    NULL,
+    1
+  ),
+  (
+    'card_quad_02_formula',
+    'math_quadratic',
+    'formula',
+    'Diskriminant və köklər düsturu',
+    'Kvadrat tənliyin həqiqi köklərinin sayını **diskriminant ($D$)** müəyyən edir:\n\n1. **$D > 0$** olduqda tənliyin **2 müxtəlif** həqiqi kökü var.\n2. **$D = 0$** olduqda tənliyin **2 bərabər** (1 müxtəlif) həqiqi kökü var.\n3. **$D < 0$** olduqda tənliyin **həqiqi kökü yoxdur**.\n\n**Vieta teoremi** ($x^2 + px + q = 0$ çevrilmiş kvadrat tənliyi üçün): köklərin cəmi $-p$-yə, hasili isə $q$-yə bərabərdir.',
+    '["D = b^2 - 4ac","x_{1,2} = \\frac{-b \\pm \\sqrt{D}}{2a}","x_1 + x_2 = -\\frac{b}{a}, \\quad x_1 \\cdot x_2 = \\frac{c}{a}"]',
+    NULL,
+    NULL,
+    NULL,
+    2
+  ),
+  (
+    'card_quad_03_example',
+    'math_quadratic',
+    'example',
+    'DİM tipli nümunə həll',
+    '**Məsələ:** $x^2 - 7x + 10 = 0$ tənliyinin köklərinin cəmini və böyük kökünü tapın.\n\n**Addım 1:** Əmsalları müəyyən edək: $a = 1$, $b = -7$, $c = 10$.\n\n**Addım 2:** Diskriminantı hesablayaq:\n$D = (-7)^2 - 4 \\cdot 1 \\cdot 10 = 49 - 40 = 9 > 0$.\n\n**Addım 3:** Kökləri tapaq:\n$x_1 = \\frac{7 - 3}{2} = 2$, $x_2 = \\frac{7 + 3}{2} = 5$.\n\n**Yoxlama (Vieta):** $x_1 + x_2 = 2 + 5 = 7 = -(-7)$, $x_1 \\cdot x_2 = 2 \\cdot 5 = 10$. Böyük kök **$5$**-dir.',
+    '["D = (-7)^2 - 4 \\cdot 1 \\cdot 10 = 9","x_1 = 2, \\quad x_2 = 5"]',
+    NULL,
+    NULL,
+    NULL,
+    3
+  ),
+  (
+    'card_quad_04_tip',
+    'math_quadratic',
+    'tip',
+    'İmtahan hiyləsi: əmsalların cəmi 0 olduqda',
+    'DİM Buraxılış imtahanında vaxt qazanmaq üçün bu qaydanı yadda saxla:\n\n- Əgər **$a + b + c = 0$** olarsa, köklərdən biri mütləq **$x_1 = 1$**, digəri isə **$x_2 = \\frac{c}{a}$** olur!\n- Əgər **$a - b + c = 0$** olarsa, köklərdən biri **$x_1 = -1$**, digəri **$x_2 = -\\frac{c}{a}$** olur.\n\nMəsələn, $2026x^2 - 2025x - 1 = 0$ tənliyində diskriminant hesablamağa ehtiyac yoxdur: $2026 - 2025 - 1 = 0 \\Rightarrow x_1 = 1, x_2 = -\\frac{1}{2026}$.',
+    '["a + b + c = 0 \\implies x_1 = 1, \\; x_2 = \\frac{c}{a}"]',
+    NULL,
+    NULL,
+    NULL,
+    4
+  ),
+  (
+    'card_quad_05_checkpoint',
+    'math_quadratic',
+    'checkpoint',
+    'Sürətli yoxlama',
+    'Öyrəndiklərini 20 saniyəyə yoxla:',
+    '[]',
+    '{"prompt":"$x^2 - 5x + 6 = 0$ tənliyinin köklərinin hasilini tapın.","options":[{"key":"A","text":"-5"},{"key":"B","text":"5"},{"key":"C","text":"6"},{"key":"D","text":"-6"}],"correctKey":"C","explanationAz":"Çevrilmiş kvadrat tənlikdə Vieta teoreminə görə köklərin hasili sərbəst həddə bərabərdir: x1 * x2 = q = 6 (köklər 2 və 3-dür)."}',
+    NULL,
+    NULL,
+    5
+  );
+
+-- Az. dili (az_phonetics — 4 kart)
+INSERT OR IGNORE INTO lesson_cards (id, topic_id, card_type, title_az, body_markdown, latex_formulas_json, checkpoint_json, media_r2_key, audio_r2_key, sort_order) VALUES
+  (
+    'card_az_phon_01_concept',
+    'az_phonetics',
+    'concept',
+    'Saitlərin təsnifatı',
+    'Azərbaycan dilində **9 sait səs** var: *a, ı, o, u, e, ə, i, ö, ü*.\n\n- **Qalın saitlər:** a, ı, o, u\n- **İncə saitlər:** e, ə, i, ö, ü\n- **Dodaqlanan saitlər:** o, ö, u, ü\n- **Dodaqlanmayan saitlər:** a, e, ə, ı, i',
+    '[]',
+    NULL,
+    NULL,
+    NULL,
+    1
+  ),
+  (
+    'card_az_phon_02_formula',
+    'az_phonetics',
+    'formula',
+    'Ahəng qanunu və şəkilçilər',
+    'Sözdə yalnız **qalın** və ya yalnız **incə** saitlərin bir-birini izləməsinə **ahəng qanunu** deyilir.\n\n- Ahəng qanunu türk mənşəli sözlərin əksəriyyətində gözlənilir: *məktəblilər, yarpaqlar*.\n- Alınma sözlərin bir çoxunda ahəng qanunu pozulur: *kitab, dünya, təlimat*.\n- Şəkilçilər sözün **son hecasındakı** saitə uyğun artırılır: *kitab + lar*.',
+    '[]',
+    NULL,
+    NULL,
+    NULL,
+    2
+  ),
+  (
+    'card_az_phon_03_tip',
+    'az_phonetics',
+    'tip',
+    'DİM ipucu: kar və cingiltili samitlər',
+    'DİM Buraxılış suallarında ən çox qarışdırılan məqam **sonor samitlərdir** (*l, m, n, r*).\n\nUnutma: *l, m, n, r* samitlərinin kar qarşılığı yoxdur, lakin onlar **cingiltili samit** hesab olunur.\n\n*h* samiti isə **kar samitdir** və cingiltili qarşılığı yoxdur.',
+    '[]',
+    NULL,
+    NULL,
+    NULL,
+    3
+  ),
+  (
+    'card_az_phon_04_checkpoint',
+    'az_phonetics',
+    'checkpoint',
+    'Fonetika sürətli yoxlama',
+    'Biliklərini 20 saniyəyə yoxla:',
+    '[]',
+    '{"prompt":"Hansı sözdə həm qalın, həm də incə sait işlənmişdir (ahəng qanunu pozulub)?","options":[{"key":"A","text":"gözəllik"},{"key":"B","text":"qaranlıq"},{"key":"C","text":"dünya"},{"key":"D","text":"dənizçi"}],"correctKey":"C","explanationAz":"\"dünya\" sözündə ü (incə) və a (qalın) saitləri birgə işlənmişdir, buna görə ahəng qanunu pozulub."}',
+    NULL,
+    NULL,
+    4
+  );
+
+-- İngilis dili (en_tenses — 4 kart)
+INSERT OR IGNORE INTO lesson_cards (id, topic_id, card_type, title_az, body_markdown, latex_formulas_json, checkpoint_json, media_r2_key, audio_r2_key, sort_order) VALUES
+  (
+    'card_en_tense_01_concept',
+    'en_tenses',
+    'concept',
+    'Simple vs Continuous Tenses',
+    '**Present Simple** (*V1 / V1+s*) — vərdişlər, ümumi həqiqətlər və cədvəllər üçün işlənir (*every day, usually, always*).\n\n**Present Continuous** (*am/is/are + V-ing*) — danışıq anında baş verən hərəkətlər üçün işlənir (*now, at the moment, Look!, Listen!*).',
+    '[]',
+    NULL,
+    NULL,
+    NULL,
+    1
+  ),
+  (
+    'card_en_tense_02_formula',
+    'en_tenses',
+    'formula',
+    'Present Perfect & Past Perfect',
+    '- **Present Perfect:** *have/has + V3* — nəticəsi indi görünən hərəkətlər (*already, just, yet, since, for*).\n- **Past Perfect:** *had + V3* — keçmişdəki başqa bir hərəkətdən **əvvəl** bitmiş hərəkət (*by the time + Past Simple, before + Past Simple*).',
+    '[]',
+    NULL,
+    NULL,
+    NULL,
+    2
+  ),
+  (
+    'card_en_tense_03_tip',
+    'en_tenses',
+    'tip',
+    'DİM Zaman Uzlaşması Qaydası',
+    'DİM suallarında **when / while / by the time** bağlayıcılarına diqqət et:\n\n1. Baş cümlə keçmişdədirsə, budaq cümlədə **indiki və ya gələcək zaman** işlənməz.\n2. **Since + Past Simple** quruluşunda baş cümlə adətən **Present Perfect** olur: *I have lived here since I moved to Baku.*',
+    '[]',
+    NULL,
+    NULL,
+    NULL,
+    3
+  ),
+  (
+    'card_en_tense_04_checkpoint',
+    'en_tenses',
+    'checkpoint',
+    'Tenses Quick Checkpoint',
+    'Test your DİM tense instincts:',
+    '[]',
+    '{"prompt":"Choose the correct form: She ... in Ganja since 2019.","options":[{"key":"A","text":"lives"},{"key":"B","text":"lived"},{"key":"C","text":"has lived"},{"key":"D","text":"is living"}],"correctKey":"C","explanationAz":"\"since 2019\" connects a past starting point to the present, requiring Present Perfect (has lived)."}',
+    NULL,
+    NULL,
+    4
+  );
+
+-- -----------------------------------------------------------------------------
+-- 5. DİM SUAL BAZASI (9 təsdiqlənmiş və dərc edilmiş Buraxılış sualı)
+-- -----------------------------------------------------------------------------
+INSERT OR IGNORE INTO questions (
+  id, subject_id, topic_id, passage_id, grade, exam_stage, question_type, difficulty,
+  is_diagnostic, diagnostic_tier, prompt_markdown, media_r2_key, options_json,
+  correct_answer_json, solution_steps_json, distractor_notes_json, dim_points, is_verified, is_published
+) VALUES
+  (
+    'q_math_001',
+    'math',
+    'math_quadratic',
+    NULL,
+    9,
+    'buraxilis',
+    'mcq',
+    2,
+    1,
+    2,
+    '$x^2 - 8x + 15 = 0$ tənliyinin kiçik kökünü tapın.',
+    NULL,
+    '[{"key":"A","text":"2"},{"key":"B","text":"3"},{"key":"C","text":"5"},{"key":"D","text":"8"},{"key":"E","text":"15"}]',
+    '{"key":"B"}',
+    '["Əmsalları müəyyən edirik: a = 1, b = -8, c = 15.","Vieta teoreminə görə x1 + x2 = 8 və x1 * x2 = 15.","Bu şərtləri ödəyən ədədlər 3 və 5-dir (3 + 5 = 8, 3 * 5 = 15).","Kiçik kök 3-dür (B variantı)."]',
+    '{"A":"2*5=10 edir, 15 deyil.","C":"5 böyük kökdür, sualda kiçik kök soruşulur.","D":"8 köklərin cəmidir.","E":"15 köklərin hasilidir."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_math_002',
+    'math',
+    'math_quadratic',
+    NULL,
+    10,
+    'buraxilis',
+    'open_numeric',
+    2,
+    0,
+    NULL,
+    '$2x^2 - 5x + k = 0$ tənliyinin köklərindən biri $3$ olarsa, $k$ parametrinin qiymətini tapın.',
+    NULL,
+    NULL,
+    '{"value":-3,"tolerance":0.01}',
+    '["x = 3 tənliyin kökü olduğu üçün x-in yerinə 3 yazırıq.","2 * (3^2) - 5 * 3 + k = 0","2 * 9 - 15 + k = 0 => 18 - 15 + k = 0","3 + k = 0 => k = -3."]',
+    NULL,
+    2.0,
+    1,
+    1
+  ),
+  (
+    'q_math_003',
+    'math',
+    'math_fractions',
+    NULL,
+    9,
+    'buraxilis',
+    'mcq',
+    1,
+    1,
+    1,
+    'Hesablayın: $\\left(\\frac{3}{4} + \\frac{1}{6}\\right) : \\frac{11}{12}$',
+    NULL,
+    '[{"key":"A","text":"0,5"},{"key":"B","text":"1"},{"key":"C","text":"1,5"},{"key":"D","text":"2"},{"key":"E","text":"11/12"}]',
+    '{"key":"B"}',
+    '["Ortaq məxrəc 12-dir: 3/4 = 9/12 və 1/6 = 2/12.","Cəmi tapırıq: 9/12 + 2/12 = 11/12.","Bölməni yerinə yetiririk: (11/12) : (11/12) = 1."]',
+    '{"A":"Məxrəcləri səhv toplayanda alınır.","C":"Tərs çevirmədən vurulduqda yanlış nəticə çıxır.","D":"Hesablama xətası.","E":"Bölmə əməli unudulub."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_math_004',
+    'math',
+    'math_identities',
+    NULL,
+    11,
+    'buraxilis',
+    'open_numeric',
+    2,
+    1,
+    3,
+    '$a + b = 7$ və $ab = 10$ olarsa, $a^2 + b^2$ ifadəsinin qiymətini tapın.',
+    NULL,
+    NULL,
+    '{"value":29,"tolerance":0.01}',
+    '["Cəmin kvadratı düsturunu xatırlayaq: (a + b)^2 = a^2 + 2ab + b^2.","Buradan a^2 + b^2 = (a + b)^2 - 2ab.","Verilənləri yerinə yazaq: 7^2 - 2 * 10 = 49 - 20 = 29."]',
+    NULL,
+    2.0,
+    1,
+    1
+  ),
+  (
+    'q_az_001',
+    'az_lang',
+    'az_phonetics',
+    NULL,
+    9,
+    'buraxilis',
+    'mcq',
+    1,
+    1,
+    1,
+    'Hansı sözdə ahəng qanunu **pozulmuşdur**?',
+    NULL,
+    '[{"key":"A","text":"məktəblilər"},{"key":"B","text":"kitabxana"},{"key":"C","text":"yarpaqlar"},{"key":"D","text":"gözəllik"},{"key":"E","text":"dənizçilər"}]',
+    '{"key":"B"}',
+    '["Ahəng qanunu sözdə yalnız qalın və ya yalnız incə saitlərin işlənməsidir.","kitabxana sözündə i (incə), a (qalın) saitləri birgə işlənmişdir.","Digər bütün sözlərdə saitlər yalnız incə (A, D, E) və ya yalnız qalındır (C)."]',
+    '{"A":"ə-ə-i-ə hamısı incə saitdir.","C":"a-a-a hamısı qalın saitdir.","D":"ö-ə-i hamısı incə saitdir.","E":"ə-i-i-ə hamısı incə saitdir."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_az_002',
+    'az_lang',
+    'az_lexicology',
+    NULL,
+    10,
+    'buraxilis',
+    'mcq',
+    2,
+    1,
+    2,
+    'Hansı cümlədə **omonim** söz işlənmişdir?',
+    NULL,
+    '[{"key":"A","text":"Şagird dərsi diqqətlə dinlədi."},{"key":"B","text":"Yaz gələndə təbiət oyanır."},{"key":"C","text":"O, ağır yükü tək qaldırdı."},{"key":"D","text":"Qızıl payız meşəni bəzəmişdi."},{"key":"E","text":"Uşaqlar həyətdə oynayırdılar."}]',
+    '{"key":"B"}',
+    '["Omonim deyilişi və yazılışı eyni, mənaları isə tamamilə fərqli olan sözlərdir.","\"Yaz\" sözü həm fəsil (yaz fəsli), həm də feil (yazmaq) kimi işlənən omonimdir.","\"Ağır\" və \"qızıl\" (məcazi mənada) isə çoxmənalı sözlərdir."]',
+    '{"A":"Cümlədə omonim söz yoxdur.","C":"\"Ağır\" sözü omonim deyil, çoxmənalı sözdür.","D":"\"Qızıl payız\" ifadəsində məcazi məna (çoxmənalılıq) var.","E":"Omonim söz işlənməyib."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_az_003',
+    'az_lang',
+    'az_noun_cases',
+    NULL,
+    11,
+    'buraxilis',
+    'matching',
+    2,
+    0,
+    NULL,
+    'İsmin halları ilə onlara uyğun sualları uyğunlaşdırın:\n1. Yiyəlik hal\n2. Yönlük hal\n3. Çıxışlıq hal\n\na) Kimə? Nəyə? Haraya?\nb) Kimdən? Nədən? Haradan?\nc) Kimin? Nəyin? Haranın?',
+    NULL,
+    '[{"key":"1","text":"Yiyəlik hal"},{"key":"2","text":"Yönlük hal"},{"key":"3","text":"Çıxışlıq hal"},{"key":"a","text":"Kimə? Nəyə? Haraya?"},{"key":"b","text":"Kimdən? Nədən? Haradan?"},{"key":"c","text":"Kimin? Nəyin? Haranın?"}]',
+    '{"pairs":{"1":"c","2":"a","3":"b"}}',
+    '["Yiyəlik hal (1) sahiblik bildirir və Kimin? Nəyin? Haranın? (c) suallarına cavab verir.","Yönlük hal (2) istiqamət bildirir: Kimə? Nəyə? Haraya? (a).","Çıxışlıq hal (3) başlanğıc nöqtəni bildirir: Kimdən? Nədən? Haradan? (b)."]',
+    NULL,
+    2.0,
+    1,
+    1
+  ),
+  (
+    'q_en_001',
+    'english',
+    'en_articles_pronouns',
+    NULL,
+    9,
+    'buraxilis',
+    'mcq',
+    1,
+    1,
+    1,
+    'Choose the correct articles:\n*... Baku is located on ... coast of ... Caspian Sea.*',
+    NULL,
+    '[{"key":"A","text":"The, a, -"},{"key":"B","text":"-, the, the"},{"key":"C","text":"-, a, -"},{"key":"D","text":"The, the, the"},{"key":"E","text":"-, the, -"}]',
+    '{"key":"B"}',
+    '["City names (Baku) take no article (-).","\"the coast of ...\" takes the definite article \"the\" because it is specified.","Seas and oceans (the Caspian Sea) always take \"the\"."]',
+    '{"A":"City names do not take \"the\", and seas require \"the\".","C":"\"coast of ...\" is specific and \"Caspian Sea\" requires \"the\".","D":"\"Baku\" is a city name and takes zero article.","E":"\"Caspian Sea\" is a sea name so it must take \"the\"."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_en_002',
+    'english',
+    'en_tenses',
+    NULL,
+    11,
+    'buraxilis',
+    'mcq',
+    2,
+    1,
+    2,
+    'Choose the correct tense form:\n*By the time the teacher entered the classroom, the students ... the exercise.*',
+    NULL,
+    '[{"key":"A","text":"have finished"},{"key":"B","text":"finish"},{"key":"C","text":"had already finished"},{"key":"D","text":"will finish"},{"key":"E","text":"are finishing"}]',
+    '{"key":"C"}',
+    '["\"By the time + Past Simple (entered)\" indicates an action completed before another past action.","Therefore, the main clause requires Past Perfect: \"had already finished\"."]',
+    '{"A":"Present Perfect cannot be used with a Past Simple time clause (entered).","B":"Present Simple breaks past tense sequence.","D":"Future Simple does not match \"entered\".","E":"Present Continuous breaks past tense sequence."}',
+    1.0,
+    1,
+    1
+  );
+
+
+-- -----------------------------------------------------------------------------
+-- 6. ADAPTİV DİAQNOSTİKA SUALLARI (18 əlavə sual: hər fənn üzrə Tier 1, 2, 3)
+-- -----------------------------------------------------------------------------
+INSERT OR IGNORE INTO questions (
+  id, subject_id, topic_id, passage_id, grade, exam_stage, question_type, difficulty,
+  is_diagnostic, diagnostic_tier, prompt_markdown, media_r2_key, options_json,
+  correct_answer_json, solution_steps_json, distractor_notes_json, dim_points, is_verified, is_published
+) VALUES
+  -- RİYAZİYYAT (6 diaqnostika sualı: 2x Tier 1, 2x Tier 2, 2x Tier 3)
+  (
+    'q_diag_math_1a',
+    'math',
+    'math_fractions',
+    NULL,
+    9,
+    'buraxilis',
+    'mcq',
+    1,
+    1,
+    1,
+    'Ədədin $25\\%$-i $18$ olarsa, bu ədədi tapın.',
+    NULL,
+    '[{"key":"A","text":"54"},{"key":"B","text":"64"},{"key":"C","text":"72"},{"key":"D","text":"80"},{"key":"E","text":"90"}]',
+    '{"key":"C"}',
+    '["25% ədədin dörddə bir hissəsidir (25/100 = 1/4).","Hissəsinə görə ədədi tapmaq üçün 18 : (1/4) = 18 * 4 = 72 hesablayırıq."]',
+    '{"A":"18 * 3 hesablanıb.","B":"Hesablama xətası.","D":"20 * 4 kimi götürülüb.","E":"18 * 5 hesablanıb."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_diag_math_1b',
+    'math',
+    'math_powers_roots',
+    NULL,
+    9,
+    'buraxilis',
+    'mcq',
+    1,
+    1,
+    1,
+    'Hesablayın: $\\sqrt{49} + \\sqrt{16} - \\sqrt{25}$',
+    NULL,
+    '[{"key":"A","text":"4"},{"key":"B","text":"6"},{"key":"C","text":"8"},{"key":"D","text":"10"},{"key":"E","text":"16"}]',
+    '{"key":"B"}',
+    '["Hər bir hesabi kvadrat kökü ayrı-ayrılıqda tapırıq: sqrt(49) = 7, sqrt(16) = 4, sqrt(25) = 5.","Əməlləri yerinə yetiririk: 7 + 4 - 5 = 6."]',
+    '{"A":"Toplama-çıxmada işarə xətası.","C":"16 - 8 kimi səhv hesablanıb.","D":"sqrt(25) əvəzinə 1 çıxılıb.","E":"Köklərin hamısı toplanıb."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_diag_math_2a',
+    'math',
+    'math_linear_eq',
+    NULL,
+    9,
+    'buraxilis',
+    'mcq',
+    2,
+    1,
+    2,
+    '$\\begin{cases} 2x + y = 11 \\\\ x - y = 4 \\end{cases}$ tənliklər sistemindən $x \\cdot y$ hasilini tapın.',
+    NULL,
+    '[{"key":"A","text":"5"},{"key":"B","text":"8"},{"key":"C","text":"10"},{"key":"D","text":"12"},{"key":"E","text":"15"}]',
+    '{"key":"A"}',
+    '["Tənlikləri tərəf-tərəfə toplayaq: (2x + y) + (x - y) = 11 + 4 => 3x = 15 => x = 5.","İkinci tənlikdən y-i tapaq: 5 - y = 4 => y = 1.","Hasil: x * y = 5 * 1 = 5."]',
+    '{"B":"y = 3 götürülüb.","C":"y = 2 kimi səhv hesablanıb.","D":"x = 4, y = 3 götürülüb.","E":"3x = 15-dən birbaşa 15 yazılıb."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_diag_math_2b',
+    'math',
+    'math_powers_roots',
+    NULL,
+    10,
+    'buraxilis',
+    'mcq',
+    2,
+    1,
+    2,
+    'İfadəni sadələşdirin: $\\frac{2^7 \\cdot 4^3}{8^4}$',
+    NULL,
+    '[{"key":"A","text":"1"},{"key":"B","text":"2"},{"key":"C","text":"4"},{"key":"D","text":"8"},{"key":"E","text":"16"}]',
+    '{"key":"B"}',
+    '["Bütün qüvvətləri 2 əsasına gətiririk: 4^3 = (2^2)^3 = 2^6 və 8^4 = (2^3)^4 = 2^12.","Surət: 2^7 * 2^6 = 2^13.","Bölmə: 2^13 / 2^12 = 2^1 = 2."]',
+    '{"A":"Üstlü ifadələr səhv toplanıb.","C":"8^4 = 2^11 kimi hesablanıb.","D":"4^3 = 2^5 kimi götürülüb.","E":"2^4 alınıb."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_diag_math_3a',
+    'math',
+    'math_inequalities',
+    NULL,
+    10,
+    'buraxilis',
+    'mcq',
+    3,
+    1,
+    3,
+    '$x^2 - 5x - 6 < 0$ bərabərsizliyinin tam həllərinin cəmini tapın.',
+    NULL,
+    '[{"key":"A","text":"10"},{"key":"B","text":"12"},{"key":"C","text":"14"},{"key":"D","text":"15"},{"key":"E","text":"21"}]',
+    '{"key":"D"}',
+    '["x^2 - 5x - 6 = 0 tənliyinin kökləri x1 = -1 və x2 = 6-dır.","Parabola qolları yuxarı yönəldiyi üçün ciddi bərabərsizlik (-1; 6) intervalında ödənilir.","Tam həllər: 0, 1, 2, 3, 4, 5.","Cəm: 0 + 1 + 2 + 3 + 4 + 5 = 15 (D variantı)."]',
+    '{"A":"Yalnız cüt ədədlər və ya yarımçıq cəm götürülüb.","B":"5 ədədi cəmə daxil edilməyib.","C":"1 və ya 2 əlavə olunmayıb.","E":"6 daxil edilib (-1 + ... + 6 = 20 əvəzinə səhv cəm)."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_diag_math_3b',
+    'math',
+    'math_quadratic',
+    NULL,
+    11,
+    'buraxilis',
+    'mcq',
+    3,
+    1,
+    3,
+    '$x^2 - 6x + 4 = 0$ tənliyinin kökləri $x_1$ və $x_2$ olarsa, $\\frac{1}{x_1} + \\frac{1}{x_2}$ ifadəsinin qiymətini tapın.',
+    NULL,
+    '[{"key":"A","text":"0,5"},{"key":"B","text":"1,2"},{"key":"C","text":"1,5"},{"key":"D","text":"2,4"},{"key":"E","text":"3"}]',
+    '{"key":"C"}',
+    '["Ortaq məxrəcə gətiririk: 1/x1 + 1/x2 = (x1 + x2) / (x1 * x2).","Vieta teoreminə görə x1 + x2 = 6 və x1 * x2 = 4.","Bölürük: 6 / 4 = 1,5."]',
+    '{"A":"4 / 6 kimi tərs bölünüb.","B":"6 / 5 hesablanıb.","D":"Səhv əmsal götürülüb.","E":"6 / 2 kimi bölünüb."}',
+    1.0,
+    1,
+    1
+  ),
+
+  -- AZƏRBAYCAN DİLİ (6 diaqnostika sualı: 2x Tier 1, 2x Tier 2, 2x Tier 3)
+  (
+    'q_diag_az_1a',
+    'az_lang',
+    'az_phonetics',
+    NULL,
+    9,
+    'buraxilis',
+    'mcq',
+    1,
+    1,
+    1,
+    'Hansı sözdə **yalnız incə** saitlər işlənmişdir?',
+    NULL,
+    '[{"key":"A","text":"təlimat"},{"key":"B","text":"müəllim"},{"key":"C","text":"kitab"},{"key":"D","text":"məktub"},{"key":"E","text":"azadlıq"}]',
+    '{"key":"B"}',
+    '["İncə saitlər: e, ə, i, ö, ü.","\"müəllim\" sözündəki saitlər ü, ə, i hamısı incədir."]',
+    '{"A":"a qalın saitdir (ə-i-a).","C":"i incə, a qalındır.","D":"ə incə, u qalındır.","E":"a və ı qalın saitlərdir."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_diag_az_1b',
+    'az_lang',
+    'az_phonetics',
+    NULL,
+    9,
+    'buraxilis',
+    'mcq',
+    1,
+    1,
+    1,
+    'Hansı sözdə **kar samit** yoxdur?',
+    NULL,
+    '[{"key":"A","text":"kitab"},{"key":"B","text":"dağlar"},{"key":"C","text":"səhər"},{"key":"D","text":"dəftər"},{"key":"E","text":"torpaq"}]',
+    '{"key":"B"}',
+    '["Cingiltili samitlər: b, c, d, g, ğ, j, l, m, n, r, v, y, z.","\"dağlar\" sözündəki samitlər d, ğ, l, r hamısı cingiltilidir.","Digər sözlərdə k, s, f, t, p, q kimi kar samitlər var."]',
+    '{"A":"k kar samitdir.","C":"s kar samitdir.","D":"f və t kar samitlərdir.","E":"t və p kar samitlərdir."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_diag_az_2a',
+    'az_lang',
+    'az_lexicology',
+    NULL,
+    9,
+    'buraxilis',
+    'mcq',
+    2,
+    1,
+    2,
+    'Hansı cütlük **sinonim** deyil?',
+    NULL,
+    '[{"key":"A","text":"vətən — yurd"},{"key":"B","text":"gözəl — göyçək"},{"key":"C","text":"uca — hündür"},{"key":"D","text":"sevinc — kədər"},{"key":"E","text":"cəsur — igid"}]',
+    '{"key":"D"}',
+    '["Sinonim yaxın və ya eynimənalı sözlərdir.","\"sevinc\" və \"kədər\" əks mənalı sözlərdir, yəni antonimdir."]',
+    '{"A":"Hər ikisi doğma yer mənasındadır (sinonim).","B":"Yaxınmənalı sifətlərdir (sinonim).","C":"Eyni əlaməti bildirən sinonimlərdir.","E":"Yaxınmənalı sözlərdir (sinonim)."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_diag_az_2b',
+    'az_lang',
+    'az_noun_cases',
+    NULL,
+    10,
+    'buraxilis',
+    'mcq',
+    2,
+    1,
+    2,
+    '*\"Məktəbin həyətində uşaqlar toplaşmışdılar\"* cümləsində **\"Məktəbin\"** sözü hansı haldadır?',
+    NULL,
+    '[{"key":"A","text":"Adlıq hal"},{"key":"B","text":"Yiyəlik hal"},{"key":"C","text":"Yönlük hal"},{"key":"D","text":"Təsirlik hal"},{"key":"E","text":"Yerlik hal"}]',
+    '{"key":"B"}',
+    '["\"Məktəbin\" sözü -in yiyəlik hal şəkilçisi qəbul etmişdir və \"həyəti\" sözünə sahiblik bildirir.","Nəyin həyətində? — Məktəbin (yiyəlik hal)."]',
+    '{"A":"Adlıq halda hal şəkilçisi olmur.","C":"Yönlük hal şəkilçisi -a/-ə-dir.","D":"Təsirlik hal şəkilçisi -ı/-i/-u/-ü-dür və təsirli feilə bağlanır.","E":"Yerlik hal şəkilçisi -da/-də-dir."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_diag_az_3a',
+    'az_lang',
+    'az_sentence_members',
+    NULL,
+    10,
+    'buraxilis',
+    'mcq',
+    3,
+    1,
+    3,
+    '*\"Dünən axşam dostum mənə maraqlı bir kitab bağışladı\"* cümləsində **\"kitab\"** sözü hansı cümlə üzvüdür?',
+    NULL,
+    '[{"key":"A","text":"Mübtəda"},{"key":"B","text":"Təyin"},{"key":"C","text":"Vasitəsiz tamamlıq"},{"key":"D","text":"Vasitəli tamamlıq"},{"key":"E","text":"Zərflik"}]',
+    '{"key":"C"}',
+    '["\"bağışladı\" (nə etdi?) — xəbər; kim? — \"dostum\" (mübtəda).","\"Nə bağışladı?\" — \"kitab\" (qeyri-müəyyən təsirlik halda vasitəsiz tamamlıqdır)."]',
+    '{"A":"Cümlənin mübtədası \"dostum\" sözüdür.","B":"Təyin \"maraqlı\" sözüdür.","D":"Vasitəli tamamlıq \"mənə\" sözüdür.","E":"Zərflik \"dünən axşam\" birləşməsidir."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_diag_az_3b',
+    'az_lang',
+    'az_noun_cases',
+    NULL,
+    11,
+    'buraxilis',
+    'mcq',
+    3,
+    1,
+    3,
+    'Hansı cümlədə **qeyri-müəyyən yiyəlik halda** olan isim işlənmişdir?',
+    NULL,
+    '[{"key":"A","text":"Şəhərin küçələri səhər tezdən təmizlənir."},{"key":"B","text":"Bağça çiçəkləri ətrafa xoş ətir yayırdı."},{"key":"C","text":"Müəllimin sözləri hamıya təsir etdi."},{"key":"D","text":"O, qardaşına yeni qələm aldı."},{"key":"E","text":"Pəncərədən sərin meh əsirdi."}]',
+    '{"key":"B"}',
+    '["Qeyri-müəyyən yiyəlik hal şəkilçisiz işlənir və II növ təyini söz birləşməsinin birinci tərəfi olur.","\"Bağça çiçəkləri\" birləşməsində \"bağça\" (bağçanın çiçəkləri) qeyri-müəyyən yiyəlik haldadır."]',
+    '{"A":"\"Şəhərin\" müəyyən yiyəlik haldadır.","C":"\"Müəllimin\" müəyyən yiyəlik haldadır.","D":"Yönlük və qeyri-müəyyən təsirlik hal işlənib.","E":"Çıxışlıq və adlıq hal işlənib."}',
+    1.0,
+    1,
+    1
+  ),
+
+  -- İNGİLİS DİLİ (6 diaqnostika sualı: 2x Tier 1, 2x Tier 2, 2x Tier 3)
+  (
+    'q_diag_en_1a',
+    'english',
+    'en_articles_pronouns',
+    NULL,
+    9,
+    'buraxilis',
+    'mcq',
+    1,
+    1,
+    1,
+    'Choose the correct pronoun:\n*This notebook is mine, and that one is ... .*',
+    NULL,
+    '[{"key":"A","text":"your"},{"key":"B","text":"yours"},{"key":"C","text":"you"},{"key":"D","text":"her"},{"key":"E","text":"my"}]',
+    '{"key":"B"}',
+    '["After \"is\" without a following noun, we must use the absolute possessive pronoun.","\"yours\" replaces \"your notebook\"."]',
+    '{"A":"\"your\" is a possessive adjective and requires a noun after it.","C":"\"you\" is a personal pronoun.","D":"\"her\" requires a noun after it.","E":"\"my\" requires a noun after it."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_diag_en_1b',
+    'english',
+    'en_articles_pronouns',
+    NULL,
+    9,
+    'buraxilis',
+    'mcq',
+    1,
+    1,
+    1,
+    'Choose the correct article:\n*My elder brother wants to become ... engineer.*',
+    NULL,
+    '[{"key":"A","text":"a"},{"key":"B","text":"an"},{"key":"C","text":"the"},{"key":"D","text":"-"},{"key":"E","text":"some"}]',
+    '{"key":"B"}',
+    '["Singular countable professions take the indefinite article a/an.","\"engineer\" begins with a vowel sound, so we use \"an\"."]',
+    '{"A":"\"a\" is used before consonant sounds.","C":"No specific engineer is mentioned.","D":"Singular countable nouns cannot be used without an article here.","E":"\"some\" is not used with singular countable nouns."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_diag_en_2a',
+    'english',
+    'en_tenses',
+    NULL,
+    10,
+    'buraxilis',
+    'mcq',
+    2,
+    1,
+    2,
+    'Choose the correct tense form:\n*Look! It ... heavily outside, so take your umbrella.*',
+    NULL,
+    '[{"key":"A","text":"rains"},{"key":"B","text":"rained"},{"key":"C","text":"is raining"},{"key":"D","text":"has rained"},{"key":"E","text":"was raining"}]',
+    '{"key":"C"}',
+    '["\"Look!\" signals an action happening right now at the moment of speaking.","Present Continuous (\"is raining\") is required."]',
+    '{"A":"Present Simple expresses habits, not an action happening right now.","B":"Past Simple does not match \"Look!\".","D":"Present Perfect focuses on result, not ongoing action now.","E":"Past Continuous refers to a past moment."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_diag_en_2b',
+    'english',
+    'en_modals',
+    NULL,
+    10,
+    'buraxilis',
+    'mcq',
+    2,
+    1,
+    2,
+    'Choose the correct modal verb:\n*Yesterday I ... finish my project early because the deadline was moved.*',
+    NULL,
+    '[{"key":"A","text":"must"},{"key":"B","text":"have to"},{"key":"C","text":"had to"},{"key":"D","text":"can"},{"key":"E","text":"may"}]',
+    '{"key":"C"}',
+    '["\"Yesterday\" indicates past time.","\"must\" has no past form, so we use its past equivalent \"had to\"."]',
+    '{"A":"\"must\" cannot be used for past necessity.","B":"\"have to\" is present tense.","D":"\"can\" is present tense.","E":"\"may\" is present tense."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_diag_en_3a',
+    'english',
+    'en_passive_voice',
+    NULL,
+    11,
+    'buraxilis',
+    'mcq',
+    3,
+    1,
+    3,
+    'Choose the correct Passive Voice form:\n*The new school library ... by the mayor next Monday.*',
+    NULL,
+    '[{"key":"A","text":"opens"},{"key":"B","text":"will open"},{"key":"C","text":"will be opened"},{"key":"D","text":"is opened"},{"key":"E","text":"was opened"}]',
+    '{"key":"C"}',
+    '["The subject \"The new school library\" receives the action (Passive Voice).","\"next Monday\" requires Future Simple Passive: will be + V3 (\"will be opened\")."]',
+    '{"A":"Active Present Simple.","B":"Active Future Simple.","D":"Present Simple Passive does not fit \"next Monday\".","E":"Past Simple Passive contradicts \"next Monday\"."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_diag_en_3b',
+    'english',
+    'en_modals',
+    NULL,
+    11,
+    'buraxilis',
+    'mcq',
+    3,
+    1,
+    3,
+    'Choose the correct option:\n*Students ... use mobile phones during the DİM examination; it is strictly forbidden.*',
+    NULL,
+    '[{"key":"A","text":"needn''t"},{"key":"B","text":"mustn''t"},{"key":"C","text":"don''t have to"},{"key":"D","text":"should"},{"key":"E","text":"might"}]',
+    '{"key":"B"}',
+    '["\"strictly forbidden\" expresses prohibition.","Prohibition in English is expressed with \"mustn''t\"."]',
+    '{"A":"\"needn''t\" means lack of necessity, not prohibition.","C":"\"don''t have to\" means it is optional.","D":"\"should\" gives positive advice.","E":"\"might\" expresses possibility."}',
+    1.0,
+    1,
+    1
+  ),
+
+  -- ƏLAVƏ TƏSDİQLƏNMİŞ DİM SUALLARI (open_numeric, matching və mcq nümunələri)
+  (
+    'q_math_005',
+    'math',
+    'math_linear_eq',
+    NULL,
+    9,
+    'buraxilis',
+    'open_numeric',
+    2,
+    0,
+    NULL,
+    '$3(x - 2) + 5 = 2x + 11$ tənliyinin kökünü tapın.',
+    NULL,
+    NULL,
+    '{"value":12,"tolerance":0.01}',
+    '["Mötərizəni açırıq: 3x - 6 + 5 = 2x + 11.","Sadələşdiririk: 3x - 1 = 2x + 11.","Dəyişənləri bir tərəfə keçiririk: 3x - 2x = 11 + 1 => x = 12."]',
+    NULL,
+    2.0,
+    1,
+    1
+  ),
+  (
+    'q_math_006',
+    'math',
+    'math_inequalities',
+    NULL,
+    10,
+    'buraxilis',
+    'mcq',
+    2,
+    0,
+    NULL,
+    '$|x - 3| \\le 4$ bərabərsizliyinin tam həllərinin sayını tapın.',
+    NULL,
+    '[{"key":"A","text":"6"},{"key":"B","text":"7"},{"key":"C","text":"8"},{"key":"D","text":"9"},{"key":"E","text":"10"}]',
+    '{"key":"D"}',
+    '["Modul bərabərsizliyini ikiqat bərabərsizliyə çeviririk: -4 <= x - 3 <= 4.","Hər tərəfə 3 əlavə edirik: -1 <= x <= 7.","Tam həllər: -1, 0, 1, 2, 3, 4, 5, 6, 7 — cəmi 9 ədəd."]',
+    '{"A":"Yalnız müsbət tam həllər sayılıb.","B":"7 - 0 kimi səhv sayılıb.","C":"Sərhəd nöqtələrindən biri unudulub.","E":"Hesablama xətası."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_az_004',
+    'az_lang',
+    'az_lexicology',
+    NULL,
+    10,
+    'buraxilis',
+    'matching',
+    2,
+    0,
+    NULL,
+    'Söz cütlərini uyğun leksik kateqoriyaya görə uyğunlaşdırın:\n1. Dərin — dayaz\n2. Qədim — köhnə\n3. Şam (işıq mənbəyi / axşam vaxtı)\n\na) Omonim\nb) Sinonim\nc) Antonim',
+    NULL,
+    '[{"key":"1","text":"Dərin — dayaz"},{"key":"2","text":"Qədim — köhnə"},{"key":"3","text":"Şam (işıq mənbəyi / axşam)"},{"key":"a","text":"Omonim"},{"key":"b","text":"Sinonim"},{"key":"c","text":"Antonim"}]',
+    '{"pairs":{"1":"c","2":"b","3":"a"}}',
+    '["Dərin və dayaz əks mənalı sözlərdir — antonim (1-c).","Qədim və köhnə yaxınmənalı sözlərdir — sinonim (2-b).","Şam yazılışı eyni, mənaları tam fərqli sözdür — omonim (3-a)."]',
+    NULL,
+    2.0,
+    1,
+    1
+  ),
+  (
+    'q_az_005',
+    'az_lang',
+    'az_sentence_members',
+    NULL,
+    11,
+    'buraxilis',
+    'mcq',
+    2,
+    0,
+    NULL,
+    'Hansı cümlədə **təyin** feli sifət tərkibi ilə ifadə olunmuşdur?',
+    NULL,
+    '[{"key":"A","text":"Şagirdlər məktəbin həyətinə toplaşdılar."},{"key":"B","text":"Dünən oxuduğum kitab çox maraqlı idi."},{"key":"C","text":"Müəllim lövhədə yeni misalı izah etdi."},{"key":"D","text":"Axşamüstü kənddə sakitlik hökm sürürdü."},{"key":"E","text":"O, yarışda birinci yerə layiq görüldü."}]',
+    '{"key":"B"}',
+    '["\"Hansı kitab?\" sualına cavab verən \"Dünən oxuduğum\" birləşməsi feli sifət tərkibidir.","Bu birləşmə cümlədə təyin vəzifəsində çıxış edir."]',
+    '{"A":"Təyin yoxdur, \"məktəbin həyətinə\" yer zərfliyidir.","C":"\"yeni\" sadə sifətlə ifadə olunmuş təyindir.","D":"Təyin işlənməyib.","E":"\"birinci\" sayla ifadə olunmuş təyindir."}',
+    1.0,
+    1,
+    1
+  ),
+  (
+    'q_en_003',
+    'english',
+    'en_passive_voice',
+    NULL,
+    11,
+    'buraxilis',
+    'matching',
+    2,
+    0,
+    NULL,
+    'Match the active sentences with their correct Passive Voice equivalents:\n1. They built the bridge in 2020.\n2. They build bridges every year.\n3. They will build a bridge next year.\n\na) A bridge will be built next year.\nb) Bridges are built every year.\nc) The bridge was built in 2020.',
+    NULL,
+    '[{"key":"1","text":"They built the bridge in 2020."},{"key":"2","text":"They build bridges every year."},{"key":"3","text":"They will build a bridge next year."},{"key":"a","text":"A bridge will be built next year."},{"key":"b","text":"Bridges are built every year."},{"key":"c","text":"The bridge was built in 2020."}]',
+    '{"pairs":{"1":"c","2":"b","3":"a"}}',
+    '["Past Simple Active (built) -> Past Simple Passive (was built): 1-c.","Present Simple Active (build) -> Present Simple Passive (are built): 2-b.","Future Simple Active (will build) -> Future Simple Passive (will be built): 3-a."]',
+    NULL,
+    2.0,
+    1,
+    1
+  ),
+  (
+    'q_en_004',
+    'english',
+    'en_tenses',
+    NULL,
+    11,
+    'buraxilis',
+    'mcq',
+    2,
+    0,
+    NULL,
+    'Choose the correct option:\n*Neither the teacher nor the students ... informed about the schedule change yesterday.*',
+    NULL,
+    '[{"key":"A","text":"was"},{"key":"B","text":"were"},{"key":"C","text":"are"},{"key":"D","text":"is"},{"key":"E","text":"has been"}]',
+    '{"key":"B"}',
+    '["With \"neither ... nor ...\", the verb agrees with the closer subject (\"the students\" — plural).","\"yesterday\" requires Past Simple Passive plural: \"were\"."]',
+    '{"A":"\"was\" is singular, whereas the closer noun \"students\" is plural.","C":"\"are\" is present tense, contradicting \"yesterday\".","D":"\"is\" is singular and present tense.","E":"\"has been\" is singular and Present Perfect."}',
+    1.0,
+    1,
+    1
+  );
+
+-- -----------------------------------------------------------------------------
+-- 7. DEMO ŞAGİRD VƏ VALİDEYN PORTALI MƏLUMATLARI (Idempotent: INSERT OR IGNORE)
+-- -----------------------------------------------------------------------------
+INSERT OR IGNORE INTO users (
+  id, student_uid, email, phone, password_hash, auth_provider, full_name,
+  grade, exam_group, sub_group, target_score, target_major, daily_goal_minutes,
+  onboarding_tutorial_watched, streak_days, longest_streak, total_xp, last_active_date, role
+) VALUES (
+  'user_demo_48291',
+  'BL-48291',
+  'aysel@biliklab.az',
+  NULL,
+  'pbkdf2$100000$2ef4795ccae0a69c2d67f332dc574753$7b318d9e472323bbb573d22c77407db4e1c06503fd0987d24c16aa39e7a1f9e7',
+  'email',
+  'Aysel Məmmədova',
+  11,
+  1,
+  'RK',
+  240,
+  'Kompüter mühəndisliyi',
+  30,
+  1,
+  7,
+  12,
+  1240,
+  date('now', '+4 hours'),
+  'student'
+);
+
+UPDATE users
+SET email = 'aysel@biliklab.az',
+    password_hash = 'pbkdf2$100000$2ef4795ccae0a69c2d67f332dc574753$7b318d9e472323bbb573d22c77407db4e1c06503fd0987d24c16aa39e7a1f9e7'
+WHERE id = 'user_demo_48291' AND password_hash IS NULL;
+
+INSERT OR IGNORE INTO parent_links (
+  id, user_id, student_uid, parent_name, parent_phone_e164,
+  verification_method, is_verified, is_locked, parent_portal_token,
+  report_frequency, notify_inactivity_days, verified_at, locked_at
+) VALUES (
+  'plink_demo_48291',
+  'user_demo_48291',
+  'BL-48291',
+  'Kamran Məmmədov',
+  '+994501234567',
+  'whatsapp_otp',
+  1,
+  1,
+  'demo-parent-token-48291',
+  'weekly',
+  3,
+  strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+  strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+);
+
+INSERT OR IGNORE INTO daily_activity (
+  user_id, activity_date, study_minutes, questions_solved, correct_answers, lessons_completed, xp_earned
+) VALUES
+  ('user_demo_48291', date('now', '+4 hours', '-3 days'), 24, 15, 11, 1, 165),
+  ('user_demo_48291', date('now', '+4 hours', '-2 days'), 32, 20, 16, 1, 220),
+  ('user_demo_48291', date('now', '+4 hours', '-1 day'), 28, 18, 13, 1, 190),
+  ('user_demo_48291', date('now', '+4 hours'), 35, 22, 18, 2, 255);
+
+INSERT OR IGNORE INTO user_topic_mastery (
+  user_id, topic_id, subject_id, lesson_completed, cards_read_count,
+  questions_attempted, questions_correct, mastery_score, ease_factor, interval_days, next_review_at
+) VALUES
+  ('user_demo_48291', 'math_fractions', 'math', 1, 4, 12, 5, 42, 2.1, 2, datetime('now', '+2 days')),
+  ('user_demo_48291', 'az_phonetics', 'az_lang', 1, 3, 10, 5, 54, 2.3, 2, datetime('now', '+2 days')),
+  ('user_demo_48291', 'en_articles_pronouns', 'english', 1, 5, 14, 12, 84, 2.6, 7, datetime('now', '+7 days'));
+
+-- -----------------------------------------------------------------------------
+-- 8. BURAXILIŞ SINAQ İMTAHANLARI VƏ SUALLARIN BAĞLANMASI (Idempotent)
+-- -----------------------------------------------------------------------------
+INSERT OR IGNORE INTO exams (
+  id, title_az, exam_stage, exam_group, sub_group, duration_minutes, total_questions, is_free, is_published
+) VALUES
+  ('exam_buraxilis_11_free', 'Buraxılış Sınağı #1 (Pulsuz)', 'buraxilis_11', NULL, NULL, 180, 15, 1, 1),
+  ('exam_buraxilis_11_pro', 'DİM Tam Buraxılış Sınağı #2 (Pro)', 'buraxilis_11', NULL, NULL, 180, 15, 0, 1);
+
+INSERT OR IGNORE INTO exam_questions (exam_id, question_id, subject_id, sort_order, point_weight) VALUES
+  -- Pulsuz Buraxılış Sınağı #1 (15 sual: 5 Riyaziyyat, 5 Az. dili, 5 İngilis dili)
+  ('exam_buraxilis_11_free', 'q_math_001', 'math', 1, 1.0),
+  ('exam_buraxilis_11_free', 'q_math_002', 'math', 2, 2.0),
+  ('exam_buraxilis_11_free', 'q_math_003', 'math', 3, 1.0),
+  ('exam_buraxilis_11_free', 'q_math_004', 'math', 4, 2.0),
+  ('exam_buraxilis_11_free', 'q_diag_math_1a', 'math', 5, 1.0),
+  ('exam_buraxilis_11_free', 'q_az_001', 'az_lang', 6, 1.0),
+  ('exam_buraxilis_11_free', 'q_az_002', 'az_lang', 7, 1.0),
+  ('exam_buraxilis_11_free', 'q_az_003', 'az_lang', 8, 2.0),
+  ('exam_buraxilis_11_free', 'q_diag_az_1a', 'az_lang', 9, 1.0),
+  ('exam_buraxilis_11_free', 'q_diag_az_2a', 'az_lang', 10, 1.0),
+  ('exam_buraxilis_11_free', 'q_en_001', 'english', 11, 1.0),
+  ('exam_buraxilis_11_free', 'q_en_002', 'english', 12, 1.0),
+  ('exam_buraxilis_11_free', 'q_diag_en_1a', 'english', 13, 1.0),
+  ('exam_buraxilis_11_free', 'q_diag_en_2a', 'english', 14, 1.0),
+  ('exam_buraxilis_11_free', 'q_diag_en_3a', 'english', 15, 1.0),
+
+  -- Pro Buraxılış Sınağı #2 (15 sual: 5 Riyaziyyat, 5 Az. dili, 5 İngilis dili)
+  ('exam_buraxilis_11_pro', 'q_diag_math_1b', 'math', 1, 1.0),
+  ('exam_buraxilis_11_pro', 'q_diag_math_2a', 'math', 2, 1.0),
+  ('exam_buraxilis_11_pro', 'q_diag_math_2b', 'math', 3, 1.0),
+  ('exam_buraxilis_11_pro', 'q_diag_math_3a', 'math', 4, 1.0),
+  ('exam_buraxilis_11_pro', 'q_diag_math_3b', 'math', 5, 1.0),
+  ('exam_buraxilis_11_pro', 'q_diag_az_1b', 'az_lang', 6, 1.0),
+  ('exam_buraxilis_11_pro', 'q_diag_az_2b', 'az_lang', 7, 1.0),
+  ('exam_buraxilis_11_pro', 'q_diag_az_3a', 'az_lang', 8, 1.0),
+  ('exam_buraxilis_11_pro', 'q_diag_az_3b', 'az_lang', 9, 1.0),
+  ('exam_buraxilis_11_pro', 'q_az_003', 'az_lang', 10, 2.0),
+  ('exam_buraxilis_11_pro', 'q_diag_en_1b', 'english', 11, 1.0),
+  ('exam_buraxilis_11_pro', 'q_diag_en_2b', 'english', 12, 1.0),
+  ('exam_buraxilis_11_pro', 'q_diag_en_3b', 'english', 13, 1.0),
+  ('exam_buraxilis_11_pro', 'q_en_001', 'english', 14, 1.0),
+  ('exam_buraxilis_11_pro', 'q_en_002', 'english', 15, 1.0);
+
+-- -----------------------------------------------------------------------------
+-- 9. UNİVERSİTET VƏ İXTİSAS KEÇİD BALLARI (12 real Azərbaycan ixtisası)
+-- -----------------------------------------------------------------------------
+INSERT OR IGNORE INTO university_majors (
+  id, university_az, major_az, exam_group, sub_group, tuition_type, last_year_min_score, academic_year
+) VALUES
+  ('major_banm_infosec', 'BANM (Bakı Ali Neft Məktəbi)', 'İnformasiya təhlükəsizliyi', 1, 'RI', 'state_funded', 684.5, 2025),
+  ('major_ada_cs', 'ADA Universiteti', 'Kompüter elmləri', 1, 'RI', 'paid', 642.0, 2025),
+  ('major_banm_petrol', 'BANM (Bakı Ali Neft Məktəbi)', 'Neft-qaz mühəndisliyi', 1, 'RK', 'state_funded', 635.0, 2025),
+  ('major_adnsu_ce', 'ADNSU', 'Kompüter mühəndisliyi', 1, 'RI', 'state_funded', 578.0, 2025),
+  ('major_aztu_cyber', 'AzTU', 'Kibertəhlükəsizlik', 1, 'RI', 'paid', 485.0, 2025),
+  ('major_unec_finance', 'UNEC', 'Maliyyə (ingilis bölməsi)', 2, NULL, 'state_funded', 612.0, 2025),
+  ('major_ada_ba', 'ADA Universiteti', 'Biznesin idarə edilməsi', 2, NULL, 'paid', 548.5, 2025),
+  ('major_bdu_law', 'BDU', 'Hüquqşünaslıq', 3, 'DT', 'state_funded', 629.0, 2025),
+  ('major_ada_ir', 'ADA Universiteti', 'Beynəlxalq münasibətlər', 3, 'TC', 'paid', 565.0, 2025),
+  ('major_atu_med', 'ATU (Azərbaycan Tibb Universiteti)', 'Müalicə işi', 4, NULL, 'state_funded', 638.0, 2025),
+  ('major_atu_dent', 'ATU (Azərbaycan Tibb Universiteti)', 'Stomatologiya', 4, NULL, 'paid', 562.0, 2025),
+  ('major_aztu_design', 'AzTU', 'Dizayn (Qrafik dizayn)', 5, NULL, 'state_funded', 245.0, 2025);

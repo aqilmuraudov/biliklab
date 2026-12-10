@@ -1,0 +1,9 @@
+# Local development secrets for Wrangler (`apps/api/.dev.vars` is gitignored)
+# Copy this file to `.dev.vars` and fill in values for local testing.
+
+JWT_SECRET=replace-with-a-random-32-plus-char-secret
+AI_API_KEY=
+AI_GATEWAY_URL=
+WHATSAPP_APP_SECRET=replace-with-meta-whatsapp-app-secret
+WHATSAPP_VERIFY_TOKEN=replace-with-whatsapp-verify-token
+EXAM_DATE=2027-03-07

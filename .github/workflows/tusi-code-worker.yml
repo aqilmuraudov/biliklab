@@ -1,0 +1,71 @@
+name: Tusi code worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Change to prepare
+        required: true
+        type: string
+      files:
+        description: Comma-separated source paths under apps/api/src, apps/web/src or packages/shared/src
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Ask the code model
+        run: node scripts/code-worker.mjs
+        env:
+          TASK: ${{ inputs.task }}
+          SOURCE_FILES: ${{ inputs.files }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_CODE_API_KEY }}
+      - name: Save patch for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: proposed-change
+          path: code-worker.patch
+          if-no-files-found: error
+          retention-days: 7
+
+  test:
+    needs: propose
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          npm install --global pnpm@11.19.0
+          pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: proposed-change
+          path: ${{ runner.temp }}/proposal
+      - name: Apply and test patch without credentials or network
+        run: |
+          git apply --check "$RUNNER_TEMP/proposal/code-worker.patch"
+          git apply "$RUNNER_TEMP/proposal/code-worker.patch"
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+            --memory 3g --pids-limit 256 --user "$(id -u):$(id -g)" --env CI=true \
+            --mount "type=bind,source=$PWD,target=/workspace" --workdir /workspace node:24-bookworm-slim \
+            sh -ec 'node node_modules/typescript/bin/tsc --noEmit -p apps/api/tsconfig.json
+                    node node_modules/typescript/bin/tsc --noEmit -p apps/web/tsconfig.json
+                    cd apps/web
+                    node ../../node_modules/vite/bin/vite.js build'

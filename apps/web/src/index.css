@@ -1,0 +1,137 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Tusi Gentle — Light default (mobil apps/mobile/src/theme/tokens.ts ilə vahid palitra) */
+:root {
+  --bg-canvas: #fbfaf8;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f3f2ef;
+  --bg-dock: rgba(251, 250, 248, 0.88);
+  --border-default: #eceae6;
+  --text-primary: #1c1b19;
+  --text-secondary: #6f6b66;
+  --brand-primary: #f2743a;
+  --brand-soft: #fdebe1;
+  --accent-indigo: #4c7df0;
+  --accent-indigo-soft: #ebf1fe;
+  --accent-streak: #f2743a;
+  --status-success: #2fb466;
+  --status-error: #e5484d;
+  --cta-gradient: #f2743a;
+  --cta-hover: #de6128;
+  --cta-text: #ffffff;
+  --sky-top: #dcebf7;
+  --sky-bottom: #fbfaf8;
+  --shadow-card: 0 2px 10px -4px rgba(28, 27, 25, 0.05);
+  --shadow-lift: 0 14px 32px -12px rgba(28, 27, 25, 0.12);
+  color-scheme: light;
+}
+
+/* Tusi Gentle — Dark mode (isti kömür) */
+html.dark {
+  --bg-canvas: #141311;
+  --bg-surface: #1c1b19;
+  --bg-subtle: #22211e;
+  --bg-dock: rgba(20, 19, 17, 0.88);
+  --border-default: #2e2c29;
+  --text-primary: #f4f2ee;
+  --text-secondary: #a8a39c;
+  --brand-primary: #ff844a;
+  --brand-soft: #3a2418;
+  --accent-indigo: #7198f5;
+  --accent-indigo-soft: #1b253a;
+  --accent-streak: #ff844a;
+  --status-success: #45c97b;
+  --status-error: #f2666a;
+  --cta-gradient: #ff844a;
+  --cta-hover: #f2743a;
+  --cta-text: #ffffff;
+  --sky-top: #1d2936;
+  --sky-bottom: #141311;
+  --shadow-card: 0 2px 12px -4px rgba(0, 0, 0, 0.35);
+  --shadow-lift: 0 18px 40px -12px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg-canvas);
+    background-image: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 440px);
+    background-repeat: no-repeat;
+    color: var(--text-primary);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    letter-spacing: -0.025em;
+  }
+
+  ::selection {
+    background-color: rgba(242, 116, 58, 0.22);
+    color: var(--text-primary);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .bl-card {
+    border-radius: 24px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  .bl-btn-gradient {
+    background: var(--cta-gradient);
+    color: var(--cta-text);
+    font-weight: 700;
+    border-radius: 9999px;
+    box-shadow: 0 8px 20px -6px rgba(242, 116, 58, 0.42);
+    transition: transform 120ms ease-out, background-color 140ms ease-out, box-shadow 140ms ease-out;
+  }
+
+  .bl-btn-gradient:hover {
+    background: var(--cta-hover);
+    box-shadow: 0 10px 24px -6px rgba(242, 116, 58, 0.5);
+  }
+
+  .bl-btn-gradient:active {
+    transform: scale(0.985);
+  }
+
+  .bl-dock {
+    background: var(--bg-dock);
+    border: 1px solid var(--border-default);
+    box-shadow: var(--shadow-lift);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+
+  .bl-pill {
+    @apply inline-flex items-center gap-1.5 rounded-pill border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold;
+  }
+
+  .bl-figure {
+    font-family: 'Source Code Pro', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}

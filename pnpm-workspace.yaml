@@ -1,0 +1,16 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+nodeLinker: hoisted
+
+allowBuilds:
+  esbuild: true
+  sharp: true
+  workerd: true
+
+overrides:
+  metro: 0.81.0
+  metro-cache: 0.81.0
+  metro-config: 0.81.0
+  metro-resolver: 0.81.0

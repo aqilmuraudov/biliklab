@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Tusi",
+    "slug": "biliklab",
+    "scheme": "biliklab",
+    "version": "1.9.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "assetBundlePatterns": ["**/*"],
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "az.biliklab.app"
+    },
+    "android": {
+      "package": "az.biliklab.app"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
+  }
+}

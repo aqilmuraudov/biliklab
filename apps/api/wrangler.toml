@@ -1,0 +1,60 @@
+name = "biliklab-api"
+main = "src/index.ts"
+compatibility_date = "2025-03-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "biliklab-db"
+database_id = "local-dev-db"
+migrations_dir = "drizzle"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "local-dev-kv"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "biliklab-media"
+
+[triggers]
+crons = ["0 16 * * SUN"]
+
+[vars]
+ENVIRONMENT = "development"
+APP_URL = "https://biliklab.az"
+WHATSAPP_BOT_NUMBER = "994500000000"
+ALLOWED_ORIGINS = "*"
+
+# -----------------------------------------------------------------------------
+# Production Cloudflare Workers Deploy (`wrangler deploy --env production`)
+# -----------------------------------------------------------------------------
+[env.production]
+name = "biliklab-api"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "biliklab-db"
+database_id = "14228335-4a12-4c1d-a897-4a245609e502"
+migrations_dir = "drizzle"
+
+[[env.production.kv_namespaces]]
+binding = "KV"
+id = "3fa1018b7efd4c6bb07d02b3b55c79a6"
+
+[env.production.ai]
+binding = "AI"
+
+[env.production.triggers]
+crons = ["0 16 * * SUN"]
+
+[env.production.vars]
+ENVIRONMENT = "production"
+APP_URL = "https://biliklab.pages.dev"
+WHATSAPP_BOT_NUMBER = "994500000000"
+ALLOWED_ORIGINS = "*"
+ADMIN_ALLOWED_ORIGINS = "https://biliklab.pages.dev"
+MAIL_FROM = "noreply@maplayworks.cv"
+MAIL_API_URL = "https://api.resend.com/emails"
+EXAM_DATE = "2027-03-07"
+AI_MODEL = "deepseek-v4-1-flash-1017"
+AI_FALLBACK_MODEL = "@cf/zai-org/glm-5.3"

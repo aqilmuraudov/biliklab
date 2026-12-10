@@ -1,0 +1,24 @@
+{
+  "name": "@biliklab/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "tsc --noEmit",
+    "db:migrate:local": "wrangler d1 execute biliklab-db --local --file=./drizzle/0000_init.sql && wrangler d1 execute biliklab-db --local --file=./drizzle/0001_promo_redemptions.sql",
+    "db:seed:local": "wrangler d1 execute biliklab-db --local --file=./src/db/seed.sql"
+  },
+  "dependencies": {
+    "@biliklab/shared": "workspace:*",
+    "drizzle-orm": "^0.40.0",
+    "hono": "^4.7.4",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250310.0",
+    "drizzle-kit": "^0.30.5",
+    "typescript": "^5.8.2",
+    "wrangler": "^3.114.0"
+  }
+}

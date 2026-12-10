@@ -1,0 +1,516 @@
+import type {
+  ExamGroup,
+  Grade,
+  PlacementLevel,
+  QuestionType,
+  ReportFrequency,
+  SubGroup,
+  SubjectId,
+} from './constants';
+
+export type Gender = 'male' | 'female';
+
+export interface UserProfile {
+  id: string;
+  studentUid: string;
+  email: string | null;
+  phone: string | null;
+  fullName: string;
+  avatarUrl: string | null;
+  gender: Gender | null;
+  birthYear: number | null;
+  grade: Grade;
+  examGroup: ExamGroup;
+  subGroup: SubGroup | null;
+  targetScore: number;
+  targetMajor: string | null;
+  dailyGoalMinutes: number;
+  onboardingTutorialWatched: boolean;
+  streakDays: number;
+  longestStreak: number;
+  totalXp: number;
+  lastActiveDate: string | null;
+  role: 'student' | 'editor' | 'admin';
+  isPro: boolean;
+  createdAt: string;
+}
+
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+  expiresInSeconds: number;
+}
+
+export interface AuthResponse {
+  user: UserProfile;
+  tokens: AuthTokens;
+}
+
+export interface ParentLinkStatus {
+  id: string;
+  studentUid: string;
+  parentName: string;
+  parentPhoneMasked: string;
+  verificationMethod: 'whatsapp_inbound' | 'whatsapp_otp' | 'manual_admin';
+  isVerified: boolean;
+  isLocked: boolean;
+  reportFrequency: ReportFrequency;
+  notifyInactivityDays: number;
+  parentPortalPath: string;
+  verifiedAt: string | null;
+  lockedAt: string | null;
+}
+
+export interface SubjectSummary {
+  id: SubjectId;
+  nameAz: string;
+  shortNameAz: string;
+  iconName: string;
+  accentHex: string;
+  examStage: 'buraxilis' | 'blok' | 'both';
+  applicableGroups: ExamGroup[];
+  placementLevel?: PlacementLevel;
+  diagnosticCompleted?: boolean;
+}
+
+export interface TopicSummary {
+  id: string;
+  unitId: string;
+  subjectId: SubjectId;
+  titleAz: string;
+  slug: string;
+  summaryAz: string | null;
+  foundationGrade: number;
+  isFoundationBridge: boolean;
+  prerequisiteTopicIds: string[];
+  difficulty: 1 | 2 | 3;
+  estimatedMinutes: number;
+  dimFrequency: 1 | 2 | 3;
+  isFreePreview: boolean;
+  sortOrder: number;
+  masteryScore?: number;
+  lessonCompleted?: boolean;
+}
+
+export interface UnitWithTopics {
+  id: string;
+  subjectId: SubjectId;
+  grade: 0 | 9 | 10 | 11;
+  titleAz: string;
+  descriptionAz: string | null;
+  sortOrder: number;
+  topics: TopicSummary[];
+}
+
+export interface LessonCardDto {
+  id: string;
+  topicId: string;
+  cardType: 'concept' | 'formula' | 'example' | 'tip' | 'checkpoint';
+  titleAz: string;
+  bodyMarkdown: string;
+  latexFormulas: string[];
+  checkpoint: {
+    prompt: string;
+    options: Array<{ key: string; text: string }>;
+    correctKey: string;
+    explanationAz: string;
+  } | null;
+  mediaR2Key: string | null;
+  audioR2Key: string | null;
+  sortOrder: number;
+}
+
+export interface QuestionOption {
+  key: string;
+  text: string;
+}
+
+export interface QuestionPublicDto {
+  id: string;
+  subjectId: SubjectId;
+  topicId: string;
+  passageId: string | null;
+  grade: Grade;
+  examStage: 'buraxilis' | 'blok';
+  questionType: QuestionType;
+  difficulty: 1 | 2 | 3;
+  promptMarkdown: string;
+  mediaR2Key: string | null;
+  options: QuestionOption[] | null;
+  dimPoints: number;
+}
+
+export interface QuestionSolutionDto {
+  questionId: string;
+  isCorrect: boolean;
+  correctAnswer: unknown;
+  solutionSteps: string[];
+  distractorNotes: Record<string, string> | null;
+}
+
+export interface ApiErrorBody {
+  error: {
+    code: string;
+    message: string;
+    details?: unknown;
+  };
+}
+
+export interface DiagnosticQuestionDto extends QuestionPublicDto {
+  diagnosticTier: 1 | 2 | 3;
+}
+
+export interface SubjectDiagnosticProfileDto {
+  subjectId: SubjectId;
+  diagnosticCompleted: boolean;
+  diagnosticScorePct: number | null;
+  placementLevel: PlacementLevel;
+  detectedGapTopicIds: string[];
+  updatedAt: string | null;
+}
+
+export interface DiagnosticStartResponse {
+  attemptId: string;
+  subjectId: SubjectId;
+  totalQuestions: number;
+  currentIndex: number;
+  currentTier: 1 | 2 | 3;
+  question: DiagnosticQuestionDto;
+}
+
+export interface DiagnosticAnswerResponse {
+  isCorrect: boolean;
+  solutionSteps: string[];
+  answeredCount: number;
+  totalQuestions: number;
+  isCompleteReady: boolean;
+  nextTier: 1 | 2 | 3;
+  nextQuestion: DiagnosticQuestionDto | null;
+}
+
+export interface DiagnosticCompleteResponse {
+  attemptId: string;
+  subjectId: SubjectId;
+  correctCount: number;
+  totalAnswered: number;
+  scorePct: number;
+  placementLevel: PlacementLevel;
+  detectedGaps: Array<{
+    topicId: string;
+    titleAz: string;
+    foundationGrade: number;
+  }>;
+  xpEarned: number;
+}
+
+export interface WeakTopicRadarItem {
+  topicId: string;
+  titleAz: string;
+  subjectId: SubjectId;
+  masteryScore: number;
+  questionsAttempted: number;
+  questionsCorrect: number;
+}
+
+export interface DashboardSummaryDto {
+  studentUid: string;
+  fullName: string;
+  grade: Grade;
+  examGroup: ExamGroup;
+  targetScore: number;
+  streakDays: number;
+  totalXp: number;
+  predictedBuraxilisScore: number;
+  subjectScores: Record<SubjectId, number>;
+  todayStudyMinutes: number;
+  todayQuestionsSolved: number;
+  weakTopics: WeakTopicRadarItem[];
+  subjectProfiles: SubjectDiagnosticProfileDto[];
+}
+
+export interface PracticeSessionQuestionDto extends QuestionPublicDto {
+  topicTitleAz: string;
+}
+
+export interface PracticeSessionResponseDto {
+  mode: 'daily' | 'weak' | 'topic';
+  subjectFilter: 'all' | SubjectId;
+  totalAvailable: number;
+  questions: PracticeSessionQuestionDto[];
+}
+
+export interface TopicCompleteResponseDto {
+  topicId: string;
+  lessonCompleted: boolean;
+  masteryScore: number;
+  xpEarned: number;
+  streakDays: number;
+}
+
+export interface PracticeAttemptResultDto {
+  attemptId: string;
+  correctCount: number;
+  wrongCount: number;
+  blankCount: number;
+  accuracyPct: number;
+  xpEarned: number;
+  streakDays: number;
+  solutions: QuestionSolutionDto[];
+}
+
+export interface ParentPortalReportDto {
+  studentName: string;
+  studentUid: string;
+  grade: Grade;
+  examGroup: ExamGroup;
+  targetScore: number;
+  streakDays: number;
+  longestStreak: number;
+  totalXp: number;
+  lastActiveDate: string | null;
+  parentName: string;
+  parentPhoneMasked: string;
+  reportFrequency: ReportFrequency;
+  notifyInactivityDays: number;
+  isVerified: boolean;
+  isLocked: boolean;
+  weeklyActivitySummary: {
+    daysActive: number;
+    studyMinutes: number;
+    questionsSolved: number;
+    correctAnswers: number;
+    accuracyPct: number;
+    lessonsCompleted: number;
+    xpEarned: number;
+  };
+  weakTopics: WeakTopicRadarItem[];
+}
+
+export interface AiQuotaDto {
+  plan: 'free' | 'pro';
+  textUsed: number;
+  textLimit: number;
+  textRemaining: number;
+  photoUsed: number;
+  photoLimit: number;
+}
+
+export type AiMood = 'happy' | 'calm' | 'cheer' | 'think' | 'encourage';
+
+export interface AiTutorResponseDto {
+  id: string;
+  interactionType: 'hint' | 'explain_mistake' | 'concept_qa';
+  response: string;
+  mood?: AiMood;
+  wasCached?: boolean;
+  modelUsed?: string;
+  quota: AiQuotaDto;
+}
+
+export interface AiSuggestionsDto {
+  suggestions: string[];
+  weakTopics: string[];
+}
+
+export interface AiHistoryItemDto {
+  id: string;
+  questionId: string | null;
+  interactionType: 'hint' | 'explain_mistake' | 'concept_qa';
+  userPrompt: string;
+  aiResponse: string;
+  modelUsed?: string;
+  createdAt: string;
+}
+
+export interface ExamSummaryDto {
+  id: string;
+  titleAz: string;
+  examStage: 'buraxilis_9' | 'buraxilis_11' | 'blok';
+  examGroup: ExamGroup | null;
+  durationMinutes: number;
+  totalQuestions: number;
+  isFree: boolean;
+}
+
+export interface ExamStartResponseDto {
+  attemptId: string;
+  exam: ExamSummaryDto;
+  startedAt: string;
+  expiresAt: string;
+  questions: QuestionPublicDto[];
+}
+
+export interface ExamResultDto {
+  attemptId: string;
+  examId: string;
+  dimScoreTotal: number;
+  subjectScores: Record<SubjectId, number>;
+  correctCount: number;
+  wrongCount: number;
+  blankCount: number;
+  durationSeconds: number;
+  xpEarned: number;
+  solutions: QuestionSolutionDto[];
+}
+
+export interface OfflineBundleDto {
+  contentVersion: string;
+  generatedAt: string;
+  subjects: SubjectSummary[];
+  roadmaps: Record<SubjectId, UnitWithTopics[]>;
+  lessonCardsByTopic: Record<string, LessonCardDto[]>;
+}
+
+export interface BillingStatusDto {
+  isPro: boolean;
+  plan: 'free' | 'pro_monthly' | 'pro_yearly';
+  status: 'active' | 'expired' | 'cancelled' | 'grace_period' | 'none';
+  priceQepik: number;
+  expiresAt: string | null;
+  provider: 'apple_iap' | 'google_play' | 'web_card' | 'm10' | 'promo' | null;
+}
+
+export interface UniversityMajorDto {
+  id: string;
+  universityAz: string;
+  majorAz: string;
+  examGroup: ExamGroup;
+  subGroup: SubGroup | null;
+  tuitionType: 'state_funded' | 'paid';
+  lastYearMinScore: number;
+  academicYear: number;
+}
+
+export interface AdminOverviewDto {
+  totalUsers: number;
+  activeProUsers: number;
+  verifiedParentLinks: number;
+  lockedParentLinks: number;
+  totalTopics: number;
+  totalQuestions: number;
+  totalExams: number;
+  aiInteractionsToday: number;
+  recentUsers: Array<{
+    id: string;
+    studentUid: string;
+    fullName: string;
+    grade: Grade;
+    examGroup: ExamGroup;
+    streakDays: number;
+    totalXp: number;
+    parentLocked: boolean;
+    createdAt: string;
+  }>;
+}
+
+export type VerificationChannel = 'email' | 'whatsapp';
+export type VerificationPurpose = 'register' | 'login' | 'admin_login';
+
+export type KnowledgeDocumentStatus = 'processing' | 'draft' | 'verified' | 'rejected';
+
+export interface KnowledgeChunkDto {
+  id: string;
+  documentId: string;
+  subjectId: SubjectId;
+  topicId: string | null;
+  chunkIndex: number;
+  content: string;
+  sourceRef: string;
+  isVerified: boolean;
+  createdAt: string;
+}
+
+export interface KnowledgeDocumentDto {
+  id: string;
+  subjectId: SubjectId;
+  title: string;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  extractedText: string;
+  status: KnowledgeDocumentStatus;
+  chunkCount: number;
+  verifiedChunkCount: number;
+  verifiedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface KnowledgeSubjectSummaryDto {
+  subjectId: SubjectId;
+  nameAz: string;
+  totalDocuments: number;
+  verifiedDocuments: number;
+  draftDocuments: number;
+  verifiedChunks: number;
+}
+
+export type StudyBalanceZone = 'rest' | 'light' | 'balanced' | 'intense' | 'overload';
+export type RecommendationKind = 'diagnostic' | 'lesson' | 'review' | 'practice' | 'exam' | 'rest';
+
+export interface TodayRecommendationDto {
+  kind: RecommendationKind;
+  title: string;
+  subtitle: string;
+  subjectId: SubjectId | null;
+  topicId: string | null;
+  estimatedMinutes: number;
+}
+
+export interface DayActivityDto {
+  date: string;
+  studyMinutes: number;
+  questionsSolved: number;
+  correctAnswers: number;
+  lessonsCompleted: number;
+  xpEarned: number;
+}
+
+export interface SubjectReadinessDto {
+  subjectId: SubjectId;
+  readinessPct: number | null;
+  topicsStarted: number;
+  topicsTotal: number;
+}
+
+export interface TodayOverviewDto {
+  date: string;
+  firstName: string;
+  streakDays: number;
+  daysUntilExam: number | null;
+  today: DayActivityDto;
+  dailyGoalMinutes: number;
+  zone: StudyBalanceZone;
+  balance: {
+    last7AvgMinutes: number;
+    recommendedMinMinutes: number;
+    recommendedMaxMinutes: number;
+  };
+  hasDiagnostic: boolean;
+  predictedScore: number | null;
+  targetScore: number;
+  subjects: SubjectReadinessDto[];
+  recommendations: TodayRecommendationDto[];
+  week: DayActivityDto[];
+}
+
+export type ActivityRange = 'week' | 'month' | 'year';
+
+export interface ActivityTotalsDto {
+  studyMinutes: number;
+  questionsSolved: number;
+  correctAnswers: number;
+  lessonsCompleted: number;
+  xpEarned: number;
+  activeDays: number;
+  accuracyPct: number | null;
+}
+
+export interface ActivityHistoryDto {
+  range: ActivityRange;
+  from: string;
+  to: string;
+  buckets: Array<DayActivityDto & { label: string }>;
+  totals: ActivityTotalsDto;
+  previousTotals: ActivityTotalsDto;
+}
