@@ -96,6 +96,10 @@ const IDENTIFIER_ERROR_CODES = [
 ];
 
 export default function OnboardingScreen() {
+  return <StudentOnboarding />;
+}
+
+export function StudentOnboarding({ googleSetup = false }: { googleSetup?: boolean }) {
   const router = useRouter();
   const { p } = useTheme();
   const { height, width } = useWindowDimensions();
@@ -103,12 +107,18 @@ export default function OnboardingScreen() {
   const setSession = useAppStore((state) => state.setSession);
   const completeOnboarding = useAppStore((state) => state.completeOnboarding);
   const updateOnboardingPrefs = useAppStore((state) => state.updateOnboardingPrefs);
+  const accessToken = useAppStore((state) => state.accessToken);
+  const profile = useAppStore((state) => state.user);
+  const setUserProfile = useAppStore((state) => state.setUserProfile);
+  const logout = useAppStore((state) => state.logout);
 
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(googleSetup ? 1 : 0);
   const [name, setName] = useState('');
   const [nameTouched, setNameTouched] = useState(false);
   const [grade, setGrade] = useState<Grade>(11);
   const [examGroup, setExamGroup] = useState<ExamGroup>(1);
+  const [gradeChosen, setGradeChosen] = useState(!googleSetup);
+  const [groupChosen, setGroupChosen] = useState(!googleSetup);
   const [gender, setGender] = useState<Gender | null>(null);
   const [age, setAge] = useState<number | null>(null);
   const [targetScore, setTargetScore] = useState(260);
@@ -161,8 +171,28 @@ export default function OnboardingScreen() {
     ...(channel === 'email' ? { email: email.trim().toLowerCase() } : { phone: normalizePhone(phone) }),
   });
 
-  /** Onboarding seçimlərini yadda saxlayıb Google OAuth axınını başladır. */
-  const startGoogle = async (rememberPrefs: boolean) => {
+  const saveGoogleProfile = async () => {
+    if (!accessToken || !gender || age === null || !gradeChosen || !groupChosen || busy) return;
+    setBusy(true);
+    setFormError(null);
+    try {
+      const updated = await api.auth.completeProfile({
+        grade, examGroup, gender, birthYear: new Date().getFullYear() - age,
+        targetScore, dailyGoalMinutes: dailyGoal,
+      }, accessToken);
+      if (updated.profileSetupRequired !== false) {
+        setFormError('Profil təsdiqlənmədi. Yenidən cəhd et.');
+        return;
+      }
+      setUserProfile(updated);
+    } catch (reason) {
+      setFormError(reason instanceof ApiError ? reason.message : 'Profil saxlanmadı. Yenidən cəhd et.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startGoogle = async () => {
     if (googleBusy) return;
     setGoogleBusy(true);
     setGoogleNotice(null);
@@ -172,10 +202,6 @@ export default function OnboardingScreen() {
       if (!status.configured) {
         setGoogleNotice('Google ilə giriş tezliklə aktiv olacaq');
         return;
-      }
-
-      if (rememberPrefs) {
-        updateOnboardingPrefs(prefsPayload());
       }
 
       const started = await Linking.openURL(api.auth.googleStartUrl('biliklab://auth-callback'));
@@ -345,7 +371,7 @@ export default function OnboardingScreen() {
           <Button
             label="Google ilə davam et"
             variant="secondary"
-            onPress={() => void startGoogle(false)}
+            onPress={() => void startGoogle()}
             loading={googleBusy}
           />
           <Button label="Hesabım var" variant="ghost" onPress={() => router.push(ROUTES.login)} />
@@ -364,13 +390,13 @@ export default function OnboardingScreen() {
   if (step === 1) {
     return (
       <StepShell
-        step={1}
-        total={TOTAL_STEPS}
-        onBack={goBack}
+        step={googleSetup ? 0 : 1}
+        total={googleSetup ? 2 : TOTAL_STEPS}
+        onBack={googleSetup ? undefined : goBack}
         footer={{
           label: 'Davam et',
           onPress: () => {
-            const issue = validateFullName(name);
+            const issue = googleSetup ? null : validateFullName(name);
             if (issue) {
               setFieldErrors({ name: issue });
               return;
@@ -378,7 +404,8 @@ export default function OnboardingScreen() {
             setFieldErrors({});
             setStep(2);
           },
-          disabled: validateFullName(name) !== null || gender === null || age === null,
+          disabled: (!googleSetup && validateFullName(name) !== null)
+            || gender === null || age === null || !gradeChosen || !groupChosen,
         }}
       >
         <View style={{ gap: space.xs }}>
@@ -390,7 +417,12 @@ export default function OnboardingScreen() {
           </Txt>
         </View>
 
-        <TextField
+        {googleSetup ? (
+          <Card tone="surface">
+            <Txt variant="callout">{profile.fullName}</Txt>
+            <Txt variant="footnote" tone="secondary">{profile.email}</Txt>
+          </Card>
+        ) : <TextField
           label="Ad və soyad"
           value={name}
           onChangeText={(value) => {
@@ -402,7 +434,7 @@ export default function OnboardingScreen() {
           autoCapitalize="words"
           error={nameError}
           accessibilityLabel="Ad və soyad"
-        />
+        />}
 
         <View style={{ gap: space.xs }}>
           <Txt variant="footnote" tone="secondary">
@@ -422,7 +454,10 @@ export default function OnboardingScreen() {
           <Txt variant="footnote" tone="secondary">
             Sinfin
           </Txt>
-          <GradePicker value={grade} onChange={setGrade} />
+          <GradePicker value={gradeChosen ? grade : null} onChange={(choice) => {
+            setGrade(choice);
+            setGradeChosen(true);
+          }} />
         </View>
 
         <View style={{ gap: space.xs }}>
@@ -436,11 +471,18 @@ export default function OnboardingScreen() {
               subtitle: GROUP_HINT[group],
               accessibilityLabel: `${romanGroup(group)} qrup, ${GROUP_HINT[group]}`,
             }))}
-            value={examGroup}
-            onChange={setExamGroup}
+            value={groupChosen ? examGroup : null}
+            onChange={(choice) => {
+              setExamGroup(choice);
+              setGroupChosen(true);
+            }}
             columns={3}
           />
         </View>
+        {googleSetup && <Button label="Hesabdan çıx" variant="ghost" onPress={() => {
+          logout();
+          router.replace(ROUTES.onboarding);
+        }} />}
       </StepShell>
     );
   }
@@ -449,10 +491,12 @@ export default function OnboardingScreen() {
   if (step === 2) {
     return (
       <StepShell
-        step={2}
-        total={TOTAL_STEPS}
+        step={googleSetup ? 1 : 2}
+        total={googleSetup ? 2 : TOTAL_STEPS}
         onBack={goBack}
-        footer={{ label: 'Davam et', onPress: () => setStep(3) }}
+        footer={googleSetup
+          ? { label: 'Saxla və başla', onPress: () => void saveGoogleProfile(), loading: busy }
+          : { label: 'Davam et', onPress: () => setStep(3) }}
       >
         <View style={{ gap: space.xs }}>
           <Txt variant="title1" accessibilityRole="header">
@@ -476,6 +520,7 @@ export default function OnboardingScreen() {
             Kiçik və müntəzəm addım daha yaxşı nəticə verir.
           </Txt>
         </View>
+        {googleSetup && formError && <Txt variant="footnote" tone="negative">{formError}</Txt>}
       </StepShell>
     );
   }
@@ -660,7 +705,7 @@ export default function OnboardingScreen() {
         <Button
           label="Google ilə davam et"
           variant="secondary"
-          onPress={() => void startGoogle(true)}
+          onPress={() => void startGoogle()}
           loading={googleBusy}
         />
         {googleNotice ? (

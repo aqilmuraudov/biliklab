@@ -37,6 +37,7 @@ npx wrangler d1 execute biliklab-db --remote --file=./drizzle/0003_tusi_memory.s
 npx wrangler d1 execute biliklab-db --remote --file=./drizzle/0004_knowledge_and_auth_security.sql
 npx wrangler d1 execute biliklab-db --remote --env production --file=./drizzle/0005_tusi_settings.sql
 npx wrangler d1 execute biliklab-db --remote --env production --file=./drizzle/0006_tusi_runtime_settings.sql
+npx wrangler d1 execute biliklab-db --remote --env production --file=./drizzle/0007_google_profile_setup.sql
 
 # Seed initial curriculum, demo student & mock exams (idempotent)
 npx wrangler d1 execute biliklab-db --remote --file=./src/db/seed.sql

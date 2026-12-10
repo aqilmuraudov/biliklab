@@ -21,6 +21,8 @@ export const ROUTES = {
   learn: route('/(tabs)/learn'),
   practice: route('/practice'),
   profile: route('/(tabs)/profile'),
+  profileSetup: route('/profile-setup'),
+  profileEdit: route('/profile-edit'),
   settings: route('/settings'),
   progress: route('/(tabs)/progress'),
   diagnostic: route('/diagnostic'),

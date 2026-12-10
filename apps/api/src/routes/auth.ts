@@ -1,5 +1,6 @@
 import {
   type AuthResponse,
+  completeProfileSchema,
   loginSchema,
   refreshTokenSchema,
   registerSchema,
@@ -7,7 +8,7 @@ import {
   type VerificationChannel,
   updateOnboardingSchema,
 } from '@biliklab/shared';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import * as schema from '../db/schema';
@@ -82,13 +83,6 @@ const googleExchangeSchema = z.object({
   code: z.string().min(16),
   platform: z.enum(['ios', 'android', 'web']).optional(),
   deviceName: z.string().max(100).optional(),
-  fullName: z.string().trim().min(2).max(80).optional(),
-  gender: z.enum(['male', 'female']).optional(),
-  birthYear: z.number().int().min(1990).max(2020).optional(),
-  grade: z.union([z.literal(9), z.literal(10), z.literal(11)]).optional(),
-  examGroup: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).optional(),
-  targetScore: z.number().int().min(100).max(300).optional(),
-  dailyGoalMinutes: z.number().int().min(10).max(240).optional(),
 });
 
 async function allocateUniqueStudentUid(db: Database): Promise<string> {
@@ -711,6 +705,21 @@ authRoutes.get('/me', requireAuth, async (c) => {
   return c.json(toUserProfile(user, isPro), 200);
 });
 
+authRoutes.post('/profile-setup', requireAuth, async (c) => {
+  const input = await parseJsonBody(c, completeProfileSchema);
+  const db = createDb(c.env.DB);
+  const userId = c.get('userId');
+  const updated = await db.update(schema.users)
+    .set({ ...input, subGroup: null, profileSetupComplete: 1, updatedAt: new Date().toISOString() })
+    .where(and(eq(schema.users.id, userId), eq(schema.users.profileSetupComplete, 0)))
+    .returning()
+    .get();
+  // A response may have been lost after a successful save. Retrying cannot overwrite it.
+  const user = updated ?? await db.select().from(schema.users).where(eq(schema.users.id, userId)).get();
+  if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'İstifadəçi tapılmadı');
+  return c.json(toUserProfile(user, await hasActiveProSubscription(db, userId)), 200);
+});
+
 authRoutes.patch('/onboarding', requireAuth, async (c) => {
   const input = await parseJsonBody(c, updateOnboardingSchema);
   const db = createDb(c.env.DB);
@@ -720,7 +729,7 @@ authRoutes.patch('/onboarding', requireAuth, async (c) => {
     updatedAt: new Date().toISOString(),
   };
 
-  if (input.fullName !== undefined) updateFields.fullName = input.fullName;
+  if (input.fullName !== undefined) updateFields.fullName = assertValidFullName(input.fullName);
   if (input.gender !== undefined) updateFields.gender = input.gender;
   if (input.birthYear !== undefined) updateFields.birthYear = input.birthYear;
   if (input.grade !== undefined) updateFields.grade = input.grade;
@@ -735,7 +744,12 @@ authRoutes.patch('/onboarding', requireAuth, async (c) => {
 
   const updated = await db
     .update(schema.users)
-    .set(updateFields)
+    .set({
+      ...updateFields,
+      ...(input.examGroup !== undefined && input.subGroup === undefined
+        ? { subGroup: sql`CASE WHEN ${schema.users.examGroup} = ${input.examGroup} THEN ${schema.users.subGroup} ELSE NULL END` }
+        : {}),
+    })
     .where(eq(schema.users.id, userId))
     .returning()
     .get();
@@ -842,7 +856,6 @@ authRoutes.get('/google/callback', async (c) => {
     email?: string;
     email_verified?: boolean;
     name?: string;
-    picture?: string;
   };
   try {
     const userinfoResponse = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
@@ -899,7 +912,7 @@ authRoutes.get('/google/callback', async (c) => {
       passwordHash: null,
       authProvider: 'google',
       fullName,
-      avatarUrl: userinfo.picture ?? null,
+      profileSetupComplete: 0,
       role: 'student',
       createdAt: nowIso,
       updatedAt: nowIso,
@@ -934,15 +947,15 @@ authRoutes.post('/google/exchange', async (c) => {
   }
   await c.env.KV.delete(otcKey);
 
-  let otcPayload: { userId: string; isNewUser: boolean };
+  let otcPayload: { userId: string };
   try {
-    otcPayload = JSON.parse(rawOtc) as { userId: string; isNewUser: boolean };
+    otcPayload = JSON.parse(rawOtc) as { userId: string };
   } catch {
     throw new AppError(401, 'INVALID_OAUTH_CODE', 'OAuth kodu etibarsızdır');
   }
 
   const db = createDb(c.env.DB);
-  let user = await db
+  const user = await db
     .select()
     .from(schema.users)
     .where(eq(schema.users.id, otcPayload.userId))
@@ -950,32 +963,6 @@ authRoutes.post('/google/exchange', async (c) => {
 
   if (!user) {
     throw new AppError(401, 'INVALID_OAUTH_CODE', 'İstifadəçi tapılmadı');
-  }
-
-  if (otcPayload.isNewUser) {
-    const updateFields: Partial<typeof schema.users.$inferInsert> = {};
-    if (input.fullName !== undefined) {
-      updateFields.fullName = assertValidFullName(input.fullName);
-    }
-    if (input.gender !== undefined) updateFields.gender = input.gender;
-    if (input.birthYear !== undefined) updateFields.birthYear = input.birthYear;
-    if (input.grade !== undefined) updateFields.grade = input.grade;
-    if (input.examGroup !== undefined) updateFields.examGroup = input.examGroup;
-    if (input.targetScore !== undefined) updateFields.targetScore = input.targetScore;
-    if (input.dailyGoalMinutes !== undefined) updateFields.dailyGoalMinutes = input.dailyGoalMinutes;
-
-    if (Object.keys(updateFields).length > 0) {
-      updateFields.updatedAt = new Date().toISOString();
-      const updated = await db
-        .update(schema.users)
-        .set(updateFields)
-        .where(eq(schema.users.id, user.id))
-        .returning()
-        .get();
-      if (updated) {
-        user = updated;
-      }
-    }
   }
 
   const isPro = await hasActiveProSubscription(db, user.id);

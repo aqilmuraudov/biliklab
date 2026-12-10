@@ -132,6 +132,11 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
 export default function TabsLayout() {
   const hasHydrated = useAppStore((state) => state.hasHydrated);
   const onboardingCompleted = useAppStore((state) => state.onboardingCompleted);
+  const profileSetupRequired = useAppStore((state) => state.user.profileSetupRequired);
+
+  if (hasHydrated && profileSetupRequired) {
+    return <Redirect href={ROUTES.profileSetup} />;
+  }
 
   if (hasHydrated && !onboardingCompleted) {
     return <Redirect href={ROUTES.onboarding} />;

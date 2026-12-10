@@ -8,7 +8,7 @@ import { useAppStore } from '../src/store/useAppStore';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { Button, Card, IconTile, Screen, Txt, space } from '../src/ui';
 
-type CallbackParams = { code?: string; error?: string; isNew?: string };
+type CallbackParams = { code?: string; error?: string };
 
 /** `?x=a&x=b` halında da ilk dəyəri götürür. */
 function firstValue(value: string | string[] | undefined): string | undefined {
@@ -26,13 +26,11 @@ export default function AuthCallbackScreen() {
   const params = useLocalSearchParams<CallbackParams>();
 
   const setSession = useAppStore((state) => state.setSession);
-  const completeOnboarding = useAppStore((state) => state.completeOnboarding);
   const setDashboardSummary = useAppStore((state) => state.setDashboardSummary);
   const setAiQuota = useAppStore((state) => state.setAiQuota);
 
   const code = firstValue(params.code);
   const errorParam = firstValue(params.error);
-  const isNew = firstValue(params.isNew) === 'true' || firstValue(params.isNew) === '1';
 
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,24 +62,10 @@ export default function AuthCallbackScreen() {
     }
 
     const exchange = async (authCode: string) => {
-      const prefs = useAppStore.getState().user;
-      const onboardingPrefs = isNew
-        ? {
-            ...(prefs.fullName ? { fullName: prefs.fullName } : {}),
-            ...(prefs.gender ? { gender: prefs.gender } : {}),
-            ...(prefs.birthYear ? { birthYear: prefs.birthYear } : {}),
-            grade: prefs.grade,
-            examGroup: prefs.examGroup,
-            ...(prefs.targetScore > 0 ? { targetScore: prefs.targetScore } : {}),
-            ...(prefs.dailyGoalMinutes ? { dailyGoalMinutes: prefs.dailyGoalMinutes } : {}),
-          }
-        : {};
-
       try {
         const result = await api.auth.googleExchange({
           code: authCode,
           platform: Platform.OS === 'ios' ? 'ios' : 'android',
-          ...onboardingPrefs,
         });
 
         setSession({
@@ -89,7 +73,10 @@ export default function AuthCallbackScreen() {
           refreshToken: result.tokens.refreshToken,
           user: result.user,
         });
-        completeOnboarding();
+        if (result.user.profileSetupRequired) {
+          router.replace(ROUTES.profileSetup);
+          return;
+        }
 
         await hydrate(result.tokens.accessToken);
         router.replace(ROUTES.today);
@@ -104,7 +91,7 @@ export default function AuthCallbackScreen() {
     };
 
     void exchange(code);
-  }, [code, errorParam, isNew, completeOnboarding, router, setAiQuota, setDashboardSummary, setSession]);
+  }, [code, errorParam, router, setAiQuota, setDashboardSummary, setSession]);
 
   return (
     <Screen scroll={false}>

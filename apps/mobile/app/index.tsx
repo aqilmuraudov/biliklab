@@ -10,6 +10,7 @@ export default function IndexScreen() {
   const { p } = useTheme();
   const hasHydrated = useAppStore((state) => state.hasHydrated);
   const onboardingCompleted = useAppStore((state) => state.onboardingCompleted);
+  const profileSetupRequired = useAppStore((state) => state.user.profileSetupRequired);
 
   if (!hasHydrated) {
     return (
@@ -27,5 +28,5 @@ export default function IndexScreen() {
     );
   }
 
-  return <Redirect href={onboardingCompleted ? ROUTES.today : ROUTES.onboarding} />;
+  return <Redirect href={profileSetupRequired ? ROUTES.profileSetup : onboardingCompleted ? ROUTES.today : ROUTES.onboarding} />;
 }

@@ -26,6 +26,7 @@ export interface UserProfile {
   targetMajor: string | null;
   dailyGoalMinutes: number;
   onboardingTutorialWatched: boolean;
+  profileSetupRequired?: boolean;
   streakDays: number;
   longestStreak: number;
   totalXp: number;

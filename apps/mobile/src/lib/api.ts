@@ -42,6 +42,7 @@ import type {
   UnitWithTopics,
   UniversityMajorDto,
   UpdateOnboardingInput,
+  CompleteProfileInput,
   UserProfile,
   VerifyParentOtpInput,
 } from '@biliklab/shared';
@@ -222,13 +223,6 @@ export interface GoogleExchangeInput {
   code: string;
   platform?: 'ios' | 'android' | 'web';
   deviceName?: string;
-  fullName?: string;
-  gender?: 'male' | 'female';
-  birthYear?: number;
-  grade?: 9 | 10 | 11;
-  examGroup?: 1 | 2 | 3 | 4 | 5;
-  targetScore?: number;
-  dailyGoalMinutes?: number;
 }
 
 export interface ParentInitResponse {
@@ -319,6 +313,9 @@ export const api = {
 
     updateOnboarding: (payload: UpdateOnboardingInput, token: string): Promise<UserProfile> =>
       request('/auth/onboarding', { method: 'PATCH', body: payload, token }),
+
+    completeProfile: (payload: CompleteProfileInput, token: string): Promise<UserProfile> =>
+      request('/auth/profile-setup', { method: 'POST', body: payload, token }),
 
     sendVerification: (payload: {
       channel: 'email' | 'whatsapp';

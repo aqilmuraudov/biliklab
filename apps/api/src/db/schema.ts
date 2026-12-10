@@ -37,6 +37,7 @@ export const users = sqliteTable('users', {
   targetMajor: text('target_major'),
   dailyGoalMinutes: integer('daily_goal_minutes').notNull().default(25),
   onboardingTutorialWatched: integer('onboarding_tutorial_watched').notNull().default(0),
+  profileSetupComplete: integer('profile_setup_complete').notNull().default(1),
   streakDays: integer('streak_days').notNull().default(0),
   longestStreak: integer('longest_streak').notNull().default(0),
   totalXp: integer('total_xp').notNull().default(0),

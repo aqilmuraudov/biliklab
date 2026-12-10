@@ -209,15 +209,17 @@ export const useAppStore = create<AppState>()(
           accessToken,
           refreshToken,
           user,
-          onboardingCompleted: true,
+          onboardingCompleted: !user.profileSetupRequired,
           aiQuotaLimit: user.isPro ? AI_DAILY_QUOTA.pro.text : AI_DAILY_QUOTA.free.text,
         }),
 
       setUserProfile: (profile) =>
-        set({
+        set((state) => ({
           user: profile,
+          onboardingCompleted: profile.profileSetupRequired === undefined
+            ? state.onboardingCompleted : !profile.profileSetupRequired,
           aiQuotaLimit: profile.isPro ? AI_DAILY_QUOTA.pro.text : AI_DAILY_QUOTA.free.text,
-        }),
+        })),
 
       setDashboardSummary: (summary) =>
         set((state) => ({

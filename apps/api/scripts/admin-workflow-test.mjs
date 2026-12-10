@@ -16,11 +16,17 @@ const worker = new Miniflare({
   kvNamespaces: { KV: 'admin-workflow-test' },
   bindings: {
     JWT_SECRET: jwtSecret, ADMIN_ALLOWED_ORIGINS: origin,
+    GOOGLE_CLIENT_ID: 'local-google-client', GOOGLE_CLIENT_SECRET: 'local-google-secret',
     AI_GATEWAY_URL: 'https://models.example.test', AI_API_KEY: 'local-test',
     ADMIN_CODE_MODEL: 'test-code-model', MISTRAL_RESEARCH_API_KEY: 'local-research-test',
     CODE_WORKER_GITHUB_TOKEN: 'local-github-test',
   },
   outboundService: async (request) => {
+    const host = new URL(request.url).hostname;
+    if (host === 'oauth2.googleapis.com') return Response.json({ access_token: 'local-google-access' });
+    if (host === 'openidconnect.googleapis.com') return Response.json({
+      name: 'Aysel Məmmədova', email: 'aysel@example.test', email_verified: true,
+    });
     providerRequest = await request.json();
     if (new URL(request.url).hostname === 'api.github.com') {
       return Response.json({ workflow_run_id: 12345 });
@@ -49,11 +55,54 @@ try {
     for (const statement of statements) await db.prepare(statement).run();
   }
   await db.prepare("INSERT INTO users(id, student_uid, full_name, role) VALUES ('admin-test', 'BL-TEST', 'Admin Test', 'admin')").run();
+  await db.prepare("INSERT INTO users(id, student_uid, full_name, auth_provider) VALUES ('legacy-google', 'BL-31001', 'Legacy Google', 'google')").run();
+  await db.prepare("INSERT INTO users(id, student_uid, full_name, auth_provider, gender, birth_year) VALUES ('complete-google', 'BL-31002', 'Completed Google', 'google', 'female', 2010)").run();
+  const migration = await readFile(new URL('../drizzle/0007_google_profile_setup.sql', import.meta.url), 'utf8');
+  for (const statement of migration.replace(/^\s*--.*$/gm, '').split(';').map((item) => item.trim()).filter(Boolean)) {
+    await db.prepare(statement).run();
+  }
+  const flags = await db.prepare('SELECT id, profile_setup_complete AS flag FROM users ORDER BY id').all();
+  assert.deepEqual(flags.results, [
+    { id: 'admin-test', flag: 1 }, { id: 'complete-google', flag: 1 }, { id: 'legacy-google', flag: 0 },
+  ]);
   await db.prepare("INSERT INTO subjects(id, name_az, short_name_az, icon_name, accent_hex, exam_stage, applicable_groups_json) VALUES ('math', 'Math', 'Math', 'math', '#000000', 'buraxilis', '[]')").run();
 
   const token = (role) => signJwt({ sub: 'admin-test', studentUid: 'BL-TEST', role }, jwtSecret, 60);
   const adminToken = await token('admin');
   const studentToken = await token('student');
+  const base = 'https://worker.example.test/api/v1/auth';
+  const googleStart = await worker.dispatchFetch(`${base}/google/start`, { redirect: 'manual' });
+  const state = new URL(googleStart.headers.get('location')).searchParams.get('state');
+  const callback = await worker.dispatchFetch(`${base}/google/callback?state=${state}&code=local-provider-code`, { redirect: 'manual' });
+  const oauthCode = new URL(callback.headers.get('location')).searchParams.get('code');
+  const exchange = await worker.dispatchFetch(`${base}/google/exchange`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: oauthCode, fullName: 'Untrusted Draft', grade: 9, gender: 'male' }),
+  });
+  assert.equal(exchange.status, 200);
+  const google = await exchange.json();
+  assert.equal(google.user.profileSetupRequired, true);
+  assert.equal(google.user.fullName, 'Aysel Məmmədova');
+  assert.equal(google.user.email, 'aysel@example.test');
+  assert.equal(google.user.gender, null);
+  const setup = (payload) => worker.dispatchFetch(`${base}/profile-setup`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${google.tokens.accessToken}` },
+    body: JSON.stringify(payload),
+  });
+  assert.equal((await setup({ grade: 10 })).status, 400);
+  const choices = { grade: 10, examGroup: 3, gender: 'female', birthYear: 2010, targetScore: 250, dailyGoalMinutes: 35 };
+  const completed = await (await setup(choices)).json();
+  assert.equal(completed.profileSetupRequired, false);
+  assert.equal(completed.grade, 10);
+  assert.equal(completed.examGroup, 3);
+  assert.equal(completed.dailyGoalMinutes, 35);
+  assert.equal((await (await setup({ ...choices, grade: 9 })).json()).grade, 10);
+  const edited = await worker.dispatchFetch(`${base}/onboarding`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${google.tokens.accessToken}` },
+    body: JSON.stringify({ fullName: 'Aysel Həsənova', grade: 11, examGroup: 2 }),
+  });
+  assert.equal(edited.status, 200);
+  assert.equal((await edited.json()).fullName, 'Aysel Həsənova');
   const send = (route, method, authorization, body) => worker.dispatchFetch(`https://worker.example.test/api/v1/admin${route}`, {
     method,
     headers: { Origin: origin, Authorization: `Bearer ${authorization}`, ...(typeof body === 'string' && { 'Content-Type': 'application/json' }) },

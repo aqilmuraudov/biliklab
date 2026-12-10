@@ -59,6 +59,16 @@ export const updateOnboardingSchema = z.object({
   onboardingTutorialWatched: z.boolean().optional(),
 });
 
+export const completeProfileSchema = updateOnboardingSchema.pick({
+  grade: true,
+  examGroup: true,
+  targetScore: true,
+  dailyGoalMinutes: true,
+}).required().extend({
+  gender: genderSchema,
+  birthYear: birthYearSchema,
+});
+
 export const initParentLinkSchema = z.object({
   parentName: z.string().trim().min(2, 'Valideyn adı minimum 2 simvol olmalıdır').max(80),
   parentPhoneE164: z
@@ -183,6 +193,7 @@ export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
 export type UpdateOnboardingInput = z.infer<typeof updateOnboardingSchema>;
+export type CompleteProfileInput = z.infer<typeof completeProfileSchema>;
 export type InitParentLinkInput = z.infer<typeof initParentLinkSchema>;
 export type VerifyParentOtpInput = z.infer<typeof verifyParentOtpSchema>;
 export type ParentChangeRequestInput = z.infer<typeof parentChangeRequestSchema>;

@@ -84,6 +84,7 @@ export default function SettingsScreen() {
         <View style={{ marginTop: space.xxl }}>
           <SectionHeader title="Hesab" />
           <Card padding={0} style={{ paddingHorizontal: space.md }}>
+            <ListRow title="Profili düzəlt" onPress={() => router.push(ROUTES.profileEdit)} divider />
             <ListRow
               icon={<IconTile icon={LogOut} color={p.negative} size={36} />}
               title="Hesabdan çıx"

@@ -59,6 +59,7 @@ export function toUserProfile(row: UserRow, isPro: boolean): UserProfile {
     targetMajor: row.targetMajor,
     dailyGoalMinutes: row.dailyGoalMinutes,
     onboardingTutorialWatched: row.onboardingTutorialWatched === 1,
+    profileSetupRequired: row.profileSetupComplete === 0,
     streakDays: row.streakDays,
     longestStreak: row.longestStreak,
     totalXp: row.totalXp,

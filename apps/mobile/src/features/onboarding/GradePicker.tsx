@@ -7,7 +7,7 @@ import { Txt } from '../../ui';
 import { ordinalAz } from '../../lib/format';
 
 export interface GradePickerProps {
-  value: Grade;
+  value: Grade | null;
   onChange: (grade: Grade) => void;
 }
 
