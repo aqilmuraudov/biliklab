@@ -7,6 +7,7 @@ const PRODUCTION_HOSTS = new Set(['biliklab.pages.dev', 'maplayworks.cv']);
 
 interface TurnstileRenderOptions {
   sitekey: string;
+  size?: 'normal' | 'compact' | 'flexible';
   theme?: 'light' | 'dark' | 'auto';
   callback?: (token: string) => void;
   'expired-callback'?: () => void;
@@ -89,13 +90,14 @@ export interface TurnstileWidgetProps {
   onToken: (token: string) => void;
   onExpire: () => void;
   resetSignal?: number;
+  size?: 'normal' | 'responsive';
 }
 
 /**
  * Cloudflare Turnstile explicit widget.
  * Canlı domenlər üçün standart açardan, digər mühitlər üçün build ayarından istifadə edir.
  */
-export function TurnstileWidget({ onToken, onExpire, resetSignal = 0 }: TurnstileWidgetProps) {
+export function TurnstileWidget({ onToken, onExpire, resetSignal = 0, size = 'normal' }: TurnstileWidgetProps) {
   const siteKey = getTurnstileSiteKey();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
@@ -136,6 +138,7 @@ export function TurnstileWidget({ onToken, onExpire, resetSignal = 0 }: Turnstil
         const isDark = document.documentElement.classList.contains('dark');
         const id = api.render(containerRef.current, {
           sitekey: siteKey,
+          size: size === 'responsive' && containerRef.current.clientWidth < 316 ? 'compact' : 'normal',
           theme: isDark ? 'dark' : 'light',
           callback: (token) => onTokenRef.current(token),
           'expired-callback': () => onExpireRef.current(),
@@ -163,7 +166,7 @@ export function TurnstileWidget({ onToken, onExpire, resetSignal = 0 }: Turnstil
         widgetIdRef.current = null;
       }
     };
-  }, [siteKey]);
+  }, [siteKey, size]);
 
   useEffect(() => {
     if (!siteKey || resetSignal === 0 || !widgetIdRef.current || !window.turnstile) {

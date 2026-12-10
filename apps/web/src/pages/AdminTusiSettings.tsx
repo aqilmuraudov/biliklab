@@ -270,11 +270,11 @@ export function AdminTusiSettings({ token, onOpenLibrary }: { token: string; onO
   }
 
   return (
-    <section aria-labelledby="tusi-settings-heading" className="mt-6 space-y-5 rounded-[22px] border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#191916]">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="tusi-settings-heading" className="font-display text-xl font-extrabold">Tusi idarəetməsi</h2>
-          {current && <p className="mt-1 text-sm opacity-70">Aktiv versiya {current.revision || '· Standart'}</p>}
+    <section aria-labelledby="tusi-settings-heading" className="mt-4 space-y-4 rounded-2xl border border-black/10 bg-white p-4 dark:border-white/10 dark:bg-[#191916]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2">
+          <h2 id="tusi-settings-heading" className="font-display text-base font-bold">Tusi ayarları</h2>
+          {current && <span className="text-xs opacity-65">v{current.revision || 0}</span>}
         </div>
         <button type="button" disabled={busy || changes.length > 0} onClick={() => void load()} className={secondaryButton}>Yenilə</button>
       </div>
@@ -302,8 +302,8 @@ export function AdminTusiSettings({ token, onOpenLibrary }: { token: string; onO
               </div>
             ))}
             <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={busy} className={primaryButton} onClick={() => void publish()}>Təsdiqlə və tətbiq et</button>
-              <button type="button" disabled={busy} className={secondaryButton} onClick={() => setReview(false)}>Redaktəyə qayıt</button>
+              <button type="button" disabled={busy} className={primaryButton} onClick={() => void publish()}>Tətbiq et</button>
+              <button type="button" disabled={busy} className={secondaryButton} onClick={() => setReview(false)}>Geri</button>
             </div>
           </div>
         ) : <>
@@ -324,7 +324,6 @@ export function AdminTusiSettings({ token, onOpenLibrary }: { token: string; onO
               </details>}
               <form onSubmit={(event) => { event.preventDefault(); void previewPrompt(); }} className="space-y-3 rounded-2xl border border-black/10 p-4 dark:border-white/10">
                 <h3 className="font-bold">Yekun sistem promptu</h3>
-                <p className="text-sm opacity-75">Qaralama ayarlarını nümunə şagirdlə birləşdir və modelə gedəcək mətni yoxla.</p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <label className="text-sm">Cavab rejimi
                     <select className={fieldClass} value={promptMode} onChange={(event) => setPromptMode(event.target.value as 'concept_qa' | 'hint')}>
@@ -349,21 +348,20 @@ export function AdminTusiSettings({ token, onOpenLibrary }: { token: string; onO
             <p className="text-sm opacity-75">Əsas bağlantı {modelAvailability.gatewayConfigured ? 'qurulub' : 'qurulmayıb'}. Workers AI {modelAvailability.workersAiConfigured ? 'qurulub' : 'qurulmayıb'}.</p>
           )}
           {section === 'knowledge' && (
-            <div className="space-y-4 rounded-2xl border border-black/10 p-4 dark:border-white/10">
+            <div className="space-y-3 rounded-2xl border border-black/10 p-4 dark:border-white/10">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-bold">Tusi hansı məlumatdan istifadə edir?</h3>
-                <button type="button" className={secondaryButton} onClick={onOpenLibrary}>Bilik kitabxanasını aç</button>
+                <h3 className="font-bold">Bilik mənbələri</h3>
+                <button type="button" className={secondaryButton} onClick={onOpenLibrary}>Kitabxana</button>
               </div>
-              {preview?.context.map(({ label, description }) => <p key={label} className="text-sm"><strong>{label}</strong> {description}</p>)}
               {!!preview?.subjects.length && <ul className="grid gap-2 sm:grid-cols-3">
                 {preview.subjects.map(({ id, title, documents, chunks }) => (
                   <li key={id} className="rounded-xl bg-black/5 p-3 text-sm dark:bg-white/5">
-                    <strong className="block">{title}</strong>{documents} təsdiqli sənəd, {chunks} bilik hissəsi
+                    <strong className="block">{title}</strong>{documents} sənəd · {chunks} hissə
                   </li>
                 ))}
               </ul>}
               <form onSubmit={(event) => { event.preventDefault(); void searchKnowledge(); }} className="space-y-2">
-                <label className="block text-sm font-semibold" htmlFor="tusi-knowledge-query">Mövzu üzrə Tusi-yə veriləcək bilik hissələri</label>
+                <label className="block text-sm font-semibold" htmlFor="tusi-knowledge-query">Bilik axtarışı</label>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <input id="tusi-knowledge-query" maxLength={300} value={query} onChange={(event) => setQuery(event.target.value)}
                     placeholder="Məsələn, kvadrat tənlik" className={fieldClass} />
@@ -379,18 +377,18 @@ export function AdminTusiSettings({ token, onOpenLibrary }: { token: string; onO
           )}
           {section === 'history' && (
             <div className="space-y-2">
-              {defaults && <button type="button" disabled={busy} className={secondaryButton} onClick={() => { loadDraft(defaults); setSection('prompt'); }}>Standart ayarları qaralamaya yüklə</button>}
+              {defaults && <button type="button" disabled={busy} className={secondaryButton} onClick={() => { loadDraft(defaults); setSection('prompt'); }}>Standartı yüklə</button>}
               {history.map((revision) => <div key={revision.revision} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm dark:border-white/20">
-                <span>Versiya {revision.revision}{revision.changedAt && ` · ${new Date(revision.changedAt).toLocaleString('az-AZ')}`}</span>
+                <span>v{revision.revision}{revision.changedAt && ` · ${new Date(revision.changedAt).toLocaleString('az-AZ')}`}</span>
                 {revision.revision === current.revision
                   ? <strong>Aktiv</strong>
-                  : <button type="button" disabled={busy} className={secondaryButton} onClick={() => { loadDraft(revision); setSection('prompt'); }}>Qaralamaya yüklə</button>}
+                  : <button type="button" disabled={busy} className={secondaryButton} onClick={() => { loadDraft(revision); setSection('prompt'); }}>Yüklə</button>}
               </div>)}
             </div>
           )}
           <div className="flex flex-wrap items-center gap-3 border-t border-black/10 pt-4 dark:border-white/10">
-            <button type="button" disabled={busy || !changes.length} onClick={() => setReview(true)} className={primaryButton}>Dəyişikliklərə bax{changes.length > 0 && ` (${changes.length})`}</button>
-            {changes.length > 0 && <button type="button" disabled={busy} onClick={() => loadDraft(current)} className={secondaryButton}>Qaralamanı sıfırla</button>}
+            <button type="button" disabled={busy || !changes.length} onClick={() => setReview(true)} className={primaryButton}>Dəyişikliklər{changes.length > 0 && ` (${changes.length})`}</button>
+            {changes.length > 0 && <button type="button" disabled={busy} onClick={() => loadDraft(current)} className={secondaryButton}>Sıfırla</button>}
           </div>
         </>}
       </>}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DragEvent, FormEvent } from 'react';
 import {
   AlertCircle,
@@ -6,18 +6,13 @@ import {
   BookOpen,
   Calculator,
   CheckCircle2,
-  Database,
   FileImage,
   FileSpreadsheet,
   FileText,
   Globe,
-  Layers,
   Loader2,
   LogOut,
   Plus,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
   Trash2,
   UploadCloud,
   X,
@@ -39,7 +34,6 @@ import { ApiClientError } from '../lib/apiClient';
 import {
   adminKnowledgeApi,
   extractClientText,
-  readAdminSessionName,
   readAdminSessionToken,
   storeAdminSession,
   type EditableChunkPayload,
@@ -263,7 +257,6 @@ export function AdminCmsPage() {
   const [workspace, setWorkspace] = useState<'assistant' | 'settings' | 'library'>('assistant');
   const [openedSettings, setOpenedSettings] = useState(false);
   const [token, setToken] = useState<string | null>(() => readAdminSessionToken());
-  const [adminName, setAdminName] = useState<string | null>(() => readAdminSessionName());
 
   // Giriş formu (heç bir sabit şifrə və ya demo düymə yoxdur)
   const [email, setEmail] = useState('');
@@ -330,7 +323,6 @@ export function AdminCmsPage() {
   const handleSessionExpired = useCallback((message?: string) => {
     storeAdminSession(null);
     setToken(null);
-    setAdminName(null);
     setActiveSubject(null);
     setSelectedDocId(null);
     setSelectedDoc(null);
@@ -434,21 +426,6 @@ export function AdminCmsPage() {
     void loadDocuments(token, activeSubject);
   }, [activeSubject, loadDocuments, token]);
 
-  const totalVerifiedChunks = useMemo(
-    () => summaries.reduce((sum, item) => sum + item.verifiedChunks, 0),
-    [summaries]
-  );
-
-  const totalVerifiedDocs = useMemo(
-    () => summaries.reduce((sum, item) => sum + item.verifiedDocuments, 0),
-    [summaries]
-  );
-
-  const totalDocs = useMemo(
-    () => summaries.reduce((sum, item) => sum + item.totalDocuments, 0),
-    [summaries]
-  );
-
   const handleLoginSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLoginError(null);
@@ -478,7 +455,6 @@ export function AdminCmsPage() {
       });
       storeAdminSession(response.tokens.accessToken, response.user.fullName);
       setToken(response.tokens.accessToken);
-      setAdminName(response.user.fullName);
       setPassword('');
       setTurnstileToken(null);
     } catch (reason) {
@@ -691,137 +667,35 @@ export function AdminCmsPage() {
   /* --------------------------- STATE 1: LOGIN GATE --------------------------- */
   if (!token) {
     return (
-      <div className="flex min-h-screen flex-col bg-[#FBFAF8] text-[#1C1B18] transition-colors dark:bg-[#121210] dark:text-[#F4F2ED]">
-        <AppHeader tagline="Tusi Admin · Bilik Kitabxanası" onBack={() => navigate(PATHS.landing)} />
+      <div className="min-h-screen bg-[#FBFAF8] text-[#1C1B18] dark:bg-[#121210] dark:text-[#F4F2ED]">
+        <AppHeader compact onBack={() => navigate(PATHS.landing)} />
 
-        <main className="mx-auto flex w-full max-w-shell flex-1 items-center px-5 py-10 sm:py-14">
-          <div className="grid w-full gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-            <section className="space-y-5">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#F2743A]/30 bg-[#F2743A]/10 px-3.5 py-1.5 text-[12px] font-semibold text-[#C8531E] dark:text-[#FB923C]">
-                <ShieldCheck size={14} strokeWidth={2.2} />
-                Bazaya bağlı admin girişi • Cloudflare mühafizəsi
-              </div>
-
-              <h1 className="font-display text-[30px] font-extrabold leading-[1.15] tracking-tight sm:text-[38px]">
-                Tusi Admin{' '}
-                <span className="text-[#F2743A]">Bilik Kitabxanası</span>
-              </h1>
-
-              <p className="max-w-[48ch] text-[14.5px] leading-relaxed text-[#5E5A52] dark:text-[#A8A39A]">
-                Riyaziyyat, Azərbaycan dili və İngilis dili üzrə tədris materiallarını yükləyin,
-                çıxarılan mətn və bilik hissələrini yoxlayın, təsdiqləyib birbaşa Tusi AI müəlliminə
-                açın.
-              </p>
-
-              <div className="grid gap-3 pt-1 sm:grid-cols-3">
-                {SUBJECT_IDS.map((id) => {
-                  const cfg = SUBJECT_UI[id];
-                  const Icon = cfg.icon;
-                  return (
-                    <div
-                      key={id}
-                      className="rounded-2xl border border-black/8 bg-white/80 p-3.5 shadow-sm dark:border-white/10 dark:bg-white/[0.04]"
-                    >
-                      <span
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-xl"
-                        style={{ backgroundColor: cfg.softBg, color: cfg.accentHex }}
-                      >
-                        <Icon size={16} strokeWidth={2} />
-                      </span>
-                      <p className="mt-2.5 text-[13px] font-bold">{cfg.nameAz}</p>
-                      <p className="mt-0.5 text-[11px] leading-snug text-[#6E6A61] dark:text-[#9A958C]">
-                        Sənəd və AI bilik bazası
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-
-            <section className="rounded-[24px] border border-black/10 bg-white p-6 shadow-[0_18px_42px_-16px_rgba(18,18,16,0.12)] dark:border-white/10 dark:bg-[#191916] sm:p-7">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-display text-[20px] font-bold">İdarəçi girişi</h2>
-                  <p className="mt-1 text-[12.5px] text-[#6E6A61] dark:text-[#9A958C]">
-                    Yalnız səlahiyyətli admin hesabı ilə daxil olun.
-                  </p>
-                </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#2FB466]/12 text-[#2FB466]">
-                  <Database size={18} strokeWidth={2} />
-                </span>
-              </div>
-
-              <form className="mt-5 space-y-4" onSubmit={(e) => void handleLoginSubmit(e)} noValidate>
-                <div>
-                  <label
-                    htmlFor="tusi-admin-email"
-                    className="block text-[11.5px] font-semibold uppercase tracking-wide text-[#6E6A61] dark:text-[#9A958C]"
-                  >
-                    Admin e-poçt
-                  </label>
-                  <input
-                    id="tusi-admin-email"
-                    name="email"
-                    type="email"
-                    autoComplete="username"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin@biliklab.az"
-                    className="mt-1.5 min-h-[46px] w-full rounded-2xl border border-black/12 bg-[#FBFAF8] px-4 text-[14px] text-[#1C1B18] placeholder:text-[#9A958C] focus:border-[#F2743A] focus:outline-none dark:border-white/12 dark:bg-[#121210] dark:text-[#F4F2ED]"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="tusi-admin-password"
-                    className="block text-[11.5px] font-semibold uppercase tracking-wide text-[#6E6A61] dark:text-[#9A958C]"
-                  >
-                    Şifrə
-                  </label>
-                  <input
-                    id="tusi-admin-password"
-                    name="password"
-                    type="password"
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••••••"
-                    className="mt-1.5 min-h-[46px] w-full rounded-2xl border border-black/12 bg-[#FBFAF8] px-4 text-[14px] text-[#1C1B18] placeholder:text-[#9A958C] focus:border-[#F2743A] focus:outline-none dark:border-white/12 dark:bg-[#121210] dark:text-[#F4F2ED]"
-                  />
-                </div>
-
-                <TurnstileWidget
-                  onToken={(tok) => setTurnstileToken(tok)}
-                  onExpire={() => setTurnstileToken(null)}
-                  resetSignal={turnstileResetSignal}
-                />
-
-                {loginError ? <InlineAlert tone="error" message={loginError} /> : null}
-
-                <button
-                  type="submit"
-                  disabled={loginBusy}
-                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#F2743A] px-5 text-[14px] font-bold text-white shadow-[0_10px_24px_-8px_rgba(242,116,58,0.6)] transition-all hover:bg-[#e1652c] active:scale-[0.99] disabled:opacity-60"
-                >
-                  {loginBusy ? (
-                    <>
-                      <Loader2 size={16} className="animate-spin" />
-                      Yoxlanılır…
-                    </>
-                  ) : (
-                    <>
-                      <ShieldCheck size={16} strokeWidth={2.2} />
-                      Bilik Kitabxanasına daxil ol
-                    </>
-                  )}
-                </button>
-
-                <p className="text-center text-[11px] text-[#7D786F] dark:text-[#8E8980]">
-                  Sessiya yalnız bu brauzer tabında saxlanılır (tab bağlandıqda avtomatik sıfırlanır).
-                </p>
-              </form>
-            </section>
-          </div>
+        <main className="mx-auto w-full max-w-[440px] px-4 py-6 sm:py-12">
+          <section aria-labelledby="admin-login-title" className="rounded-3xl border border-black/10 bg-white p-4 dark:border-white/10 dark:bg-[#191916] sm:p-6">
+            <h1 id="admin-login-title" className="font-display text-2xl font-extrabold tracking-tight">Admin girişi</h1>
+            <form className="mt-5 space-y-4" onSubmit={(event) => void handleLoginSubmit(event)} noValidate>
+              <label className="block">
+                <span className="text-sm font-semibold">E-poçt</span>
+                <input name="email" type="email" autoComplete="username" value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  className="mt-1.5 min-h-12 w-full rounded-xl border border-black/15 bg-[#FBFAF8] px-3.5 text-base focus:border-[#F2743A] focus:outline-none dark:border-white/15 dark:bg-[#121210]" />
+              </label>
+              <label className="block">
+                <span className="text-sm font-semibold">Şifrə</span>
+                <input name="password" type="password" autoComplete="current-password" value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  className="mt-1.5 min-h-12 w-full rounded-xl border border-black/15 bg-[#FBFAF8] px-3.5 text-base focus:border-[#F2743A] focus:outline-none dark:border-white/15 dark:bg-[#121210]" />
+              </label>
+              <TurnstileWidget size="responsive" onToken={setTurnstileToken}
+                onExpire={() => setTurnstileToken(null)} resetSignal={turnstileResetSignal} />
+              {loginError && <InlineAlert tone="error" message={loginError} />}
+              <button type="submit" disabled={loginBusy}
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#C24C1B] px-4 text-sm font-bold text-white hover:bg-[#A94217] disabled:opacity-60">
+                {loginBusy && <Loader2 size={16} className="animate-spin" aria-hidden />}
+                {loginBusy ? 'Yoxlanılır…' : 'Daxil ol'}
+              </button>
+            </form>
+          </section>
         </main>
       </div>
     );
@@ -835,86 +709,28 @@ export function AdminCmsPage() {
   /* ---------------------- STATE 2: ADMIN LIBRARY PANEL ---------------------- */
   return (
     <div className="flex min-h-screen flex-col bg-[#FBFAF8] text-[#1C1B18] transition-colors dark:bg-[#121210] dark:text-[#F4F2ED]">
-      <AppHeader tagline="Tusi Admin · Bilik Kitabxanası" onBack={() => navigate(PATHS.landing)} />
+      <AppHeader compact onBack={() => navigate(PATHS.landing)} />
 
-      <main className="mx-auto w-full max-w-shell flex-1 px-5 py-6 sm:py-8">
-        {/* Top Admin Header Card */}
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-black/10 bg-white px-5 py-4 shadow-sm dark:border-white/10 dark:bg-[#191916]">
-          <div className="flex items-center gap-3.5">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F2743A]/15 text-[#F2743A]">
-              <Sparkles size={20} strokeWidth={2.1} />
-            </span>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-[18px] font-extrabold tracking-tight sm:text-[20px]">
-                  Tusi Admin Bilik Kitabxanası
-                </h1>
-                {adminName ? (
-                  <span className="rounded-full border border-black/10 bg-[#FBFAF8] px-2.5 py-0.5 text-[11px] font-semibold text-[#5E5A52] dark:border-white/10 dark:bg-white/5 dark:text-[#B9B4AA]">
-                    {adminName}
-                  </span>
-                ) : null}
-              </div>
-              <p className="mt-0.5 text-[12px] text-[#6E6A61] dark:text-[#9A958C]">
-                Fənn materiallarını yükləyin, redaktə edin və Tusi AI-ya açın
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#2FB466]/30 bg-[#2FB466]/10 px-3.5 py-1.5 text-[12px] font-bold text-[#1E874B] dark:text-[#4ADE80]">
-              <Layers size={14} strokeWidth={2.2} />
-              <span className="bl-figure">{totalVerifiedChunks}</span>
-              <span>təsdiqli hissə</span>
-              <span className="opacity-50">•</span>
-              <span className="bl-figure">
-                {totalVerifiedDocs}/{totalDocs}
-              </span>
-              <span>sənəd</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                void loadSummary(token);
-                if (activeSubject) {
-                  void loadDocuments(token, activeSubject);
-                }
-              }}
-              disabled={summaryLoading || docsLoading}
-              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-black/10 bg-[#FBFAF8] px-3.5 text-[12.5px] font-semibold text-[#3C3933] transition-colors hover:bg-black/5 disabled:opacity-60 dark:border-white/10 dark:bg-white/5 dark:text-[#E7E4DD] dark:hover:bg-white/10"
-            >
-              <RefreshCw
-                size={14}
-                strokeWidth={2}
-                className={summaryLoading || docsLoading ? 'animate-spin' : ''}
-              />
-              Yenilə
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSessionExpired()}
-              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-black/10 bg-[#FBFAF8] px-3.5 text-[12.5px] font-semibold text-[#5E5A52] transition-colors hover:border-red-500/35 hover:text-red-600 dark:border-white/10 dark:bg-white/5 dark:text-[#B9B4AA] dark:hover:text-red-400"
-            >
-              <LogOut size={14} strokeWidth={2} />
-              Çıxış
-            </button>
-          </div>
-        </section>
-
-        <nav aria-label="Admin panelinin bölmələri" className="mt-5 flex flex-wrap gap-2 border-b border-black/10 pb-3 dark:border-white/10">
+      <main className="mx-auto w-full max-w-shell flex-1 px-4 py-4 sm:px-5 sm:py-6">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-display text-xl font-extrabold tracking-tight">İdarəetmə</h1>
+          <button type="button" onClick={() => handleSessionExpired()}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-black/15 px-3 text-sm font-semibold hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10">
+            <LogOut size={15} aria-hidden /> Çıxış
+          </button>
+        </div>
+        <nav aria-label="Admin panelinin bölmələri" className="mt-3 flex flex-wrap gap-1.5 border-b border-black/10 pb-3 dark:border-white/10">
           {([
-            ['assistant', 'AI köməkçi'],
-            ['settings', 'Tusi idarəetməsi'],
-            ['library', 'Bilik kitabxanası'],
+            ['assistant', 'Köməkçi'],
+            ['settings', 'Tusi ayarları'],
+            ['library', 'Kitabxana'],
           ] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={workspace === id}
               onClick={() => {
                 setWorkspace(id);
                 if (id === 'settings') setOpenedSettings(true);
               }}
-              className={`rounded-xl border px-4 py-2.5 text-sm font-semibold ${workspace === id ? 'border-[#C24C1B] bg-[#C24C1B] text-white' : 'border-black/15 bg-white dark:border-white/15 dark:bg-white/5'}`}>
+              className={`min-h-10 rounded-xl border px-3 text-sm font-semibold ${workspace === id ? 'border-[#C24C1B] bg-[#C24C1B] text-white' : 'border-black/15 bg-white dark:border-white/15 dark:bg-white/5'}`}>
               {label}
             </button>
           ))}
@@ -945,24 +761,15 @@ export function AdminCmsPage() {
 
         {/* ---------------- OVERVIEW: 3 SUBJECT CARDS ---------------- */}
         {!activeSubject ? (
-          <section className="mt-6">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="font-display text-[17px] font-bold">Fənn Kitabxanaları</h2>
-                <p className="text-[12.5px] text-[#6E6A61] dark:text-[#9A958C]">
-                  Sənəd yükləmək və ya təsdiqləmək üçün fənn kartına klikləyin.
-                </p>
-              </div>
-            </div>
-
+          <section className="mt-5">
             {summaryLoading && summaries.every((s) => s.totalDocuments === 0) ? (
-              <div className="flex items-center gap-2.5 py-8 text-[13px] text-[#6E6A61] dark:text-[#9A958C]">
+              <div className="flex items-center gap-2 py-6 text-sm text-[#6E6A61] dark:text-[#9A958C]">
                 <Loader2 size={16} className="animate-spin text-[#F2743A]" />
-                Fənn statistikası yüklənir…
+                Yüklənir…
               </div>
             ) : null}
 
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-3 md:grid-cols-3">
               {summaries.map((item) => {
                 const cfg = SUBJECT_UI[item.subjectId];
                 const Icon = cfg.icon;
@@ -972,53 +779,41 @@ export function AdminCmsPage() {
                     key={item.subjectId}
                     type="button"
                     onClick={() => handlePickSubject(item.subjectId)}
-                    className="group flex flex-col justify-between rounded-[24px] border border-black/10 bg-white p-6 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-18px_rgba(18,18,16,0.2)] dark:border-white/10 dark:bg-[#191916]"
+                    className="group flex flex-col justify-between rounded-2xl border border-black/10 bg-white p-4 text-left transition-all hover:shadow-md dark:border-white/10 dark:bg-[#191916]"
                     style={{ borderColor: cfg.borderTint }}
                   >
-                    <div>
-                      <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
                         <span
-                          className="flex h-12 w-12 items-center justify-center rounded-2xl transition-transform group-hover:scale-105"
+                          className="flex h-10 w-10 items-center justify-center rounded-xl"
                           style={{ backgroundColor: cfg.softBg, color: cfg.accentHex }}
                         >
-                          <Icon size={22} strokeWidth={2} />
+                          <Icon size={20} strokeWidth={2} />
                         </span>
-                        <span
-                          className="rounded-full px-3 py-1 text-[11px] font-bold"
-                          style={{ backgroundColor: cfg.softBg, color: cfg.accentHex }}
-                        >
-                          {item.verifiedChunks} aktiv hissə
-                        </span>
+                        <h3 className="font-display text-base font-extrabold">{cfg.nameAz}</h3>
                       </div>
-
-                      <h3 className="mt-4 font-display text-[20px] font-extrabold tracking-tight">
-                        {cfg.nameAz}
-                      </h3>
-                      <p className="mt-1 text-[12.5px] leading-snug text-[#6E6A61] dark:text-[#9A958C]">
-                        {cfg.subtitleAz}
-                      </p>
+                      <span
+                        className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                        style={{ backgroundColor: cfg.softBg, color: cfg.accentHex }}
+                      >
+                        {item.verifiedChunks} hissə
+                      </span>
                     </div>
 
-                    <div className="mt-6 grid grid-cols-3 gap-2 border-t border-black/8 pt-4 dark:border-white/10">
+                    <div className="mt-4 grid grid-cols-3 gap-2 border-t border-black/8 pt-3 text-xs dark:border-white/10">
                       <div>
-                        <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[#7D786F] dark:text-[#8E8980]">
-                          Ümumi
-                        </p>
-                        <p className="bl-figure mt-0.5 text-[18px] font-bold">{item.totalDocuments}</p>
+                        <p className="text-[#7D786F] dark:text-[#8E8980]">Ümumi</p>
+                        <p className="bl-figure font-bold text-base">{item.totalDocuments}</p>
                       </div>
                       <div>
-                        <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[#7D786F] dark:text-[#8E8980]">
-                          Təsdiqli
-                        </p>
-                        <p className="bl-figure mt-0.5 text-[18px] font-bold text-[#2FB466]">
+                        <p className="text-[#7D786F] dark:text-[#8E8980]">Təsdiqli</p>
+                        <p className="bl-figure font-bold text-base text-[#2FB466]">
                           {item.verifiedDocuments}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10.5px] font-semibold uppercase tracking-wide text-[#7D786F] dark:text-[#8E8980]">
-                          Qaralama
-                        </p>
-                        <p className="bl-figure mt-0.5 text-[18px] font-bold text-[#F2743A]">
+                        <p className="text-[#7D786F] dark:text-[#8E8980]">Qaralama</p>
+                        <p className="bl-figure font-bold text-base text-[#F2743A]">
                           {item.draftDocuments}
                         </p>
                       </div>
@@ -1104,12 +899,7 @@ export function AdminCmsPage() {
                   className="rounded-[22px] border border-black/10 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#191916]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h3 className="font-display text-[15.5px] font-bold">Yeni material yüklə</h3>
-                      <p className="mt-0.5 text-[12px] text-[#6E6A61] dark:text-[#9A958C]">
-                        PDF, Word, Excel, CSV, TXT, MD və ya şəkil (JPG, PNG, WEBP)
-                      </p>
-                    </div>
+                    <h3 className="font-display text-[15px] font-bold">Material yüklə</h3>
                     <UploadCloud size={18} strokeWidth={2} className="text-[#F2743A]" />
                   </div>
 
@@ -1130,7 +920,7 @@ export function AdminCmsPage() {
                         fileInputRef.current?.click();
                       }
                     }}
-                    className={`mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors ${
+                    className={`mt-3 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-5 text-center transition-colors ${
                       isDragging
                         ? 'border-[#F2743A] bg-[#F2743A]/10'
                         : 'border-black/15 bg-[#FBFAF8] hover:border-[#F2743A]/60 dark:border-white/15 dark:bg-[#121210]'
@@ -1143,12 +933,12 @@ export function AdminCmsPage() {
                       className="hidden"
                       onChange={(e) => handleFileSelection(e.target.files?.[0] ?? null)}
                     />
-                    <UploadCloud size={24} strokeWidth={1.8} className="text-[#F2743A]" />
-                    <p className="mt-2 text-[13px] font-semibold">
-                      Faylı buraya sürükləyin və ya seçin
+                    <UploadCloud size={22} strokeWidth={1.8} className="text-[#F2743A]" />
+                    <p className="mt-1.5 text-[13px] font-semibold">
+                      Fayl seç və ya sürüklə
                     </p>
                     <p className="mt-0.5 text-[11px] text-[#7D786F] dark:text-[#8E8980]">
-                      .pdf, .doc, .docx, .xls, .xlsx, .csv, .txt, .md, .jpg, .png, .webp
+                      PDF, Word, Excel, CSV, TXT, MD, şəkil
                     </p>
                   </div>
 
@@ -1237,12 +1027,7 @@ export function AdminCmsPage() {
                 {/* Document List Card */}
                 <div className="rounded-[22px] border border-black/10 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#191916]">
                   <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h3 className="font-display text-[15.5px] font-bold">Yüklənmiş sənədlər</h3>
-                      <p className="mt-0.5 text-[12px] text-[#6E6A61] dark:text-[#9A958C]">
-                        Baxış və təsdiq üçün sənədə klikləyin
-                      </p>
-                    </div>
+                    <h3 className="font-display text-[15px] font-bold">Sənədlər</h3>
                     <span className="bl-figure rounded-full border border-black/10 bg-[#FBFAF8] px-2.5 py-0.5 text-[11px] font-semibold dark:border-white/10 dark:bg-white/5">
                       {documents.length}
                     </span>
@@ -1262,8 +1047,8 @@ export function AdminCmsPage() {
                       />
                     </div>
                   ) : documents.length === 0 ? (
-                    <div className="mt-4 rounded-2xl border border-dashed border-black/12 bg-[#FBFAF8] px-4 py-7 text-center text-[13px] text-[#6E6A61] dark:border-white/12 dark:bg-[#121210] dark:text-[#9A958C]">
-                      Bu fənn üçün hələ sənəd yüklənməyib. Yuxarıdan ilk faylı əlavə edin.
+                    <div className="mt-4 rounded-2xl border border-dashed border-black/12 bg-[#FBFAF8] px-4 py-6 text-center text-[13px] text-[#6E6A61] dark:border-white/12 dark:bg-[#121210] dark:text-[#9A958C]">
+                      Sənəd yoxdur.
                     </div>
                   ) : (
                     <div className="mt-4 space-y-2.5">
@@ -1352,16 +1137,12 @@ export function AdminCmsPage() {
               {/* Right Column: Review & Verification Drawer/Panel */}
               <div className="rounded-[22px] border border-black/10 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#191916] lg:sticky lg:top-24">
                 {!selectedDocId ? (
-                  <div className="flex min-h-[360px] flex-col items-center justify-center px-4 py-12 text-center">
-                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FBFAF8] text-[#F2743A] dark:bg-white/5">
-                      <BookOpen size={24} strokeWidth={1.8} />
+                  <div className="flex min-h-[220px] flex-col items-center justify-center px-4 py-8 text-center">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FBFAF8] text-[#F2743A] dark:bg-white/5">
+                      <BookOpen size={22} strokeWidth={1.8} />
                     </span>
-                    <h3 className="mt-4 font-display text-[16px] font-bold">
-                      Yoxlama və Təsdiq Paneli
-                    </h3>
-                    <p className="mt-1.5 max-w-[38ch] text-[12.5px] leading-relaxed text-[#6E6A61] dark:text-[#9A958C]">
-                      Sol tərəfdən istənilən sənədi seçin və ya yeni fayl yükləyin — çıxarılmış
-                      mətn və bilik hissələrini redaktə edib Tusi AI-ya aça bilərsiniz.
+                    <p className="mt-3 text-sm font-semibold text-[#6E6A61] dark:text-[#9A958C]">
+                      Baxış üçün sənəd seçin
                     </p>
                   </div>
                 ) : docDetailLoading ? (
@@ -1434,14 +1215,9 @@ export function AdminCmsPage() {
                     {/* Chunks Editor */}
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <p className="text-[11.5px] font-semibold uppercase tracking-wide text-[#6E6A61] dark:text-[#9A958C]">
-                            Bilik hissələri ({editedChunks.length})
-                          </p>
-                          <p className="text-[11px] text-[#7D786F] dark:text-[#8E8980]">
-                            Tusi AI cavab verərkən bu təsdiqlənmiş hissələrə istinad edir.
-                          </p>
-                        </div>
+                        <p className="text-[11.5px] font-semibold uppercase tracking-wide text-[#6E6A61] dark:text-[#9A958C]">
+                          Bilik hissələri ({editedChunks.length})
+                        </p>
 
                         <button
                           type="button"
@@ -1531,7 +1307,7 @@ export function AdminCmsPage() {
                         ) : (
                           <CheckCircle2 size={15} strokeWidth={2.2} />
                         )}
-                        Təsdiqlə və Tusi AI-ya aç
+                        Təsdiqlə
                       </button>
 
                       <button
