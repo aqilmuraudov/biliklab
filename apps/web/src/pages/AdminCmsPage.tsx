@@ -279,6 +279,7 @@ export function AdminCmsPage() {
 
   // Yükləmə zonası
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const reviewPanelRef = useRef<HTMLDivElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
@@ -396,6 +397,11 @@ export function AdminCmsPage() {
       setDocDetailLoading(true);
       setDocDetailError(null);
       setVerifyNotice(null);
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        requestAnimationFrame(() => {
+          reviewPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      }
       try {
         const detail = await adminKnowledgeApi.getDocument(activeToken, documentId);
         setSelectedDoc(detail.document);
@@ -708,10 +714,10 @@ export function AdminCmsPage() {
 
   /* ---------------------- STATE 2: ADMIN LIBRARY PANEL ---------------------- */
   return (
-    <div className="flex min-h-screen flex-col bg-[#FBFAF8] text-[#1C1B18] transition-colors dark:bg-[#121210] dark:text-[#F4F2ED]">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#FBFAF8] text-[#1C1B18] transition-colors dark:bg-[#121210] dark:text-[#F4F2ED]">
       <AppHeader compact onBack={() => navigate(PATHS.landing)} />
 
-      <main className="mx-auto w-full max-w-shell flex-1 px-4 py-4 sm:px-5 sm:py-6">
+      <main className="mx-auto w-full max-w-shell flex-1 min-w-0 px-3.5 py-4 sm:px-5 sm:py-6">
         <div className="flex items-center justify-between gap-3">
           <h1 className="font-display text-xl font-extrabold tracking-tight">İdarəetmə</h1>
           <button type="button" onClick={() => handleSessionExpired()}
@@ -825,23 +831,23 @@ export function AdminCmsPage() {
           </section>
         ) : (
           /* ---------------- SUBJECT LIBRARY WORKSPACE ---------------- */
-          <section className="mt-6 space-y-5">
+          <section className="mt-5 space-y-4 sm:mt-6 sm:space-y-5">
             {/* Subject Header & Switcher */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setActiveSubject(null)}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-black/10 bg-white px-3.5 text-[12.5px] font-semibold text-[#3C3933] shadow-sm transition-colors hover:bg-black/5 dark:border-white/10 dark:bg-[#191916] dark:text-[#E7E4DD] dark:hover:bg-white/10"
+                  className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-black/10 bg-white px-3 text-[12.5px] font-semibold text-[#3C3933] shadow-sm transition-colors hover:bg-black/5 dark:border-white/10 dark:bg-[#191916] dark:text-[#E7E4DD] dark:hover:bg-white/10"
                 >
                   <ArrowLeft size={14} strokeWidth={2.2} />
                   Fənlər
                 </button>
 
                 {activeSubjectCfg ? (
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     <span
-                      className="flex h-9 w-9 items-center justify-center rounded-xl"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
                       style={{
                         backgroundColor: activeSubjectCfg.softBg,
                         color: activeSubjectCfg.accentHex,
@@ -849,15 +855,15 @@ export function AdminCmsPage() {
                     >
                       <activeSubjectCfg.icon size={18} strokeWidth={2} />
                     </span>
-                    <div>
-                      <h2 className="font-display text-[18px] font-extrabold leading-tight">
+                    <div className="min-w-0">
+                      <h2 className="truncate font-display text-[17px] font-extrabold leading-tight sm:text-[18px]">
                         {activeSubjectCfg.nameAz}
                       </h2>
                       {activeSubjectSummary ? (
                         <p className="text-[11.5px] text-[#6E6A61] dark:text-[#9A958C]">
                           {activeSubjectSummary.totalDocuments} sənəd ·{' '}
                           {activeSubjectSummary.verifiedDocuments} təsdiqli ·{' '}
-                          {activeSubjectSummary.verifiedChunks} Tusi AI hissəsi
+                          {activeSubjectSummary.verifiedChunks} hissə
                         </p>
                       ) : null}
                     </div>
@@ -866,7 +872,7 @@ export function AdminCmsPage() {
               </div>
 
               {/* Quick Subject Switcher */}
-              <div className="flex flex-wrap gap-1.5 rounded-full border border-black/10 bg-white p-1 dark:border-white/10 dark:bg-[#191916]">
+              <div className="flex w-full gap-1 overflow-x-auto rounded-2xl border border-black/10 bg-white p-1 dark:border-white/10 dark:bg-[#191916] sm:w-auto sm:rounded-full">
                 {SUBJECT_IDS.map((id) => {
                   const cfg = SUBJECT_UI[id];
                   const isActive = id === activeSubject;
@@ -875,7 +881,7 @@ export function AdminCmsPage() {
                       key={id}
                       type="button"
                       onClick={() => handlePickSubject(id)}
-                      className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors ${
+                      className={`shrink-0 whitespace-nowrap rounded-xl px-3 py-1.5 text-[12px] font-semibold transition-colors sm:rounded-full sm:px-3.5 ${
                         isActive
                           ? 'text-white shadow-sm'
                           : 'text-[#6E6A61] hover:text-[#1C1B18] dark:text-[#9A958C] dark:hover:text-[#F4F2ED]'
@@ -890,13 +896,13 @@ export function AdminCmsPage() {
             </div>
 
             {/* Workspace Grid: Left (Upload + Document List) | Right (Review & Verify Panel) */}
-            <div className="grid gap-5 lg:grid-cols-[1fr_1.15fr] lg:items-start">
+            <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start">
               {/* Left Column: Upload Zone + Document List */}
-              <div className="space-y-5">
+              <div className="min-w-0 space-y-4 sm:space-y-5">
                 {/* Upload Zone Card */}
                 <form
                   onSubmit={(e) => void handleUploadSubmit(e)}
-                  className="rounded-[22px] border border-black/10 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#191916]"
+                  className="rounded-2xl border border-black/10 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#191916] sm:rounded-[22px] sm:p-5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="font-display text-[15px] font-bold">Material yüklə</h3>
@@ -1025,7 +1031,7 @@ export function AdminCmsPage() {
                 </form>
 
                 {/* Document List Card */}
-                <div className="rounded-[22px] border border-black/10 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#191916]">
+                <div className="min-w-0 rounded-2xl border border-black/10 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#191916] sm:rounded-[22px] sm:p-5">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="font-display text-[15px] font-bold">Sənədlər</h3>
                     <span className="bl-figure rounded-full border border-black/10 bg-[#FBFAF8] px-2.5 py-0.5 text-[11px] font-semibold dark:border-white/10 dark:bg-white/5">
@@ -1076,8 +1082,8 @@ export function AdminCmsPage() {
                                 </span>
 
                                 <div className="min-w-0 flex-1">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <p className="truncate text-[13.5px] font-bold">{doc.title}</p>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <p className="min-w-0 break-words text-[13.5px] font-bold">{doc.title}</p>
                                     <DocumentStatusBadge status={doc.status} />
                                   </div>
                                   <p className="mt-0.5 truncate text-[11.5px] text-[#6E6A61] dark:text-[#9A958C]">
@@ -1135,7 +1141,10 @@ export function AdminCmsPage() {
               </div>
 
               {/* Right Column: Review & Verification Drawer/Panel */}
-              <div className="rounded-[22px] border border-black/10 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#191916] lg:sticky lg:top-24">
+              <div
+                ref={reviewPanelRef}
+                className="min-w-0 rounded-2xl border border-black/10 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#191916] sm:rounded-[22px] sm:p-5 lg:sticky lg:top-24"
+              >
                 {!selectedDocId ? (
                   <div className="flex min-h-[220px] flex-col items-center justify-center px-4 py-8 text-center">
                     <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FBFAF8] text-[#F2743A] dark:bg-white/5">
@@ -1164,7 +1173,7 @@ export function AdminCmsPage() {
                     <div className="flex items-start justify-between gap-3 border-b border-black/8 pb-4 dark:border-white/10">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="truncate font-display text-[17px] font-extrabold">
+                          <h3 className="min-w-0 break-words font-display text-[17px] font-extrabold">
                             {selectedDoc.title}
                           </h3>
                           <DocumentStatusBadge status={selectedDoc.status} />
