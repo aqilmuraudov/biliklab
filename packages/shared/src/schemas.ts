@@ -18,9 +18,11 @@ export const registerSchema = z
     phone: z
       .string()
       .trim()
-      .regex(AZ_PHONE_E164_REGEX, 'Azərbaycan nömrəsi +994XXXXXXXXX formatında olmalıdır')
+      .regex(/^\+994(10|50|51|55|60|70|77|99)\d{7}$/, 'Azərbaycan nömrəsi +994XXXXXXXXX formatında olmalıdır')
       .optional(),
-    password: z.string().min(6, 'Şifrə minimum 6 simvol olmalıdır').max(128),
+    password: z.string().min(8, 'Şifrə minimum 8 simvol olmalıdır').max(128),
+    confirmPassword: z.string().min(8, 'Şifrə təkrarı minimum 8 simvol olmalıdır').max(128).optional(),
+    verificationCode: z.string().trim().regex(/^\d{6}$/, '6 rəqəmli təsdiq kodu tələb olunur'),
     gender: genderSchema.optional(),
     birthYear: birthYearSchema.optional(),
     grade: z.union([z.literal(9), z.literal(10), z.literal(11)]).default(11),

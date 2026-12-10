@@ -46,6 +46,8 @@ export interface Env {
   AI_FALLBACK_MODEL?: string;
   WHATSAPP_APP_SECRET?: string;
   WHATSAPP_VERIFY_TOKEN?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
   EXAM_DATE?: string;
 }
 

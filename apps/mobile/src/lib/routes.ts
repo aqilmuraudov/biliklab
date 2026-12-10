@@ -14,6 +14,8 @@ export function route(path: string): AppHref {
 export const ROUTES = {
   login: route('/(auth)/login'),
   register: route('/(auth)/register'),
+  /** Google OAuth deep link qayıdışı: `biliklab://auth-callback?code=...`. */
+  authCallback: route('/auth-callback'),
   onboarding: route('/(onboarding)'),
   today: route('/(tabs)'),
   learn: route('/(tabs)/learn'),

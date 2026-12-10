@@ -77,6 +77,8 @@ const ERROR_MESSAGES_AZ: Record<string, string> = {
   PHONE_ALREADY_EXISTS: 'Bu telefon nömrəsi artıq qeydiyyatdan keçib.',
   INVALID_OTP: '6 rəqəmli təsdiq kodu yanlışdır.',
   OTP_EXPIRED: 'Təsdiq kodunun müddəti bitib. Yenidən göndərin.',
+  INVALID_EMAIL_DOMAIN: 'Bu e-poçt domeni ilə qeydiyyat mümkün deyil. Gmail, Outlook kimi ünvan istifadə et.',
+  GOOGLE_NOT_CONFIGURED: 'Google ilə giriş tezliklə aktiv olacaq.',
   INVALID_PARENT_PIN: '4 rəqəmli Valideyn PIN-i yanlışdır.',
   PARENT_LINK_LOCKED: 'Valideyn nəzarəti artıq təsdiqlənib və kilidlənib.',
   RATE_LIMITED: 'Çox cəhd etdiniz. Bir neçə dəqiqə sonra yoxlayın.',
@@ -206,6 +208,29 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
 }
 
+/**
+ * Qeydiyyat yükü: baza sahələr + şifrə təkrarı + qeydiyyatdan ƏVVƏL təsdiqlənmiş kod.
+ * Kod backend-də mütləq yoxlanılır — onsuz hesab yaradılmır.
+ */
+export type RegisterApiInput = RegisterInput & {
+  confirmPassword?: string;
+  verificationCode: string;
+};
+
+/** Google OAuth dəyişdirmə yükü — yalnız `code` mütləqdir. */
+export interface GoogleExchangeInput {
+  code: string;
+  platform?: 'ios' | 'android' | 'web';
+  deviceName?: string;
+  fullName?: string;
+  gender?: 'male' | 'female';
+  birthYear?: number;
+  grade?: 9 | 10 | 11;
+  examGroup?: 1 | 2 | 3 | 4 | 5;
+  targetScore?: number;
+  dailyGoalMinutes?: number;
+}
+
 export interface ParentInitResponse {
   parentLink: ParentLinkStatus;
   waMeLink: string;
@@ -281,7 +306,7 @@ function normalizeBilling(payload: unknown, unlockOnRedeem = false): BillingStat
 
 export const api = {
   auth: {
-    register: (payload: RegisterInput): Promise<AuthResponse> =>
+    register: (payload: RegisterApiInput): Promise<AuthResponse> =>
       request('/auth/register', { method: 'POST', body: payload, skipRefresh: true }),
 
     login: (payload: LoginInput): Promise<AuthResponse> =>
@@ -312,6 +337,23 @@ export const api = {
       token?: string | null
     ): Promise<{ verified: boolean }> =>
       request('/auth/verify-code', { method: 'POST', body: payload, token, skipRefresh: true }),
+
+    /** Google OAuth serverdə konfiqurasiya olunubmu (client id / secret). */
+    googleStatus: (): Promise<{ configured: boolean }> =>
+      request('/auth/google/status', { skipRefresh: true }),
+
+    /** Brauzerdə açılacaq Google giriş ünvanı. `redirect` deep link olmalıdır. */
+    googleStartUrl: (redirectUri: string): string =>
+      `${API_BASE_URL}/auth/google/start?redirect=${encodeURIComponent(redirectUri)}`,
+
+    /** Deep link ilə qayıdan `code`-u sessiya ilə dəyişir. */
+    googleExchange: (payload: GoogleExchangeInput): Promise<AuthResponse> =>
+      request('/auth/google/exchange', {
+        method: 'POST',
+        body: payload,
+        skipRefresh: true,
+        timeoutMs: 25000,
+      }),
   },
 
   parent: {

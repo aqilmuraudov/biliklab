@@ -295,6 +295,13 @@ export const apiClient = {
         body: { ...payload, platform: payload.platform ?? 'web' },
       }),
 
+    sendVerification: (payload: {
+      channel: 'email' | 'whatsapp';
+      target: string;
+      purpose: 'register' | 'login' | 'admin_login';
+    }): Promise<{ sent: boolean }> =>
+      request('/auth/send-verification', { method: 'POST', body: payload }),
+
     register: (payload: RegisterInput): Promise<AuthResponse> =>
       request('/auth/register', { method: 'POST', body: payload }),
 

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { Linking, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Check, Circle, ShieldCheck } from 'lucide-react-native';
-import { AZ_PHONE_E164_REGEX, DEFAULT_DAILY_GOAL_MINUTES, EXAM_GROUPS } from '@biliklab/shared';
-import type { ExamGroup, Gender, Grade, RegisterInput } from '@biliklab/shared';
+import { DEFAULT_DAILY_GOAL_MINUTES, EXAM_GROUPS } from '@biliklab/shared';
+import type { ExamGroup, Gender, Grade } from '@biliklab/shared';
 import { ROUTES } from '../../src/lib/routes';
 import { ApiError, api } from '../../src/lib/api';
+import type { RegisterApiInput } from '../../src/lib/api';
 import { useAppStore } from '../../src/store/useAppStore';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { Button, Card, IconTile, Screen, SegmentedControl, SkyHero, Txt, space } from '../../src/ui';
@@ -38,12 +39,46 @@ const AGE_OPTIONS = [14, 15, 16, 17, 18].map((age) => ({
 }));
 
 type Channel = 'email' | 'phone';
-type FieldErrors = { name?: string; identifier?: string; password?: string };
+type FieldErrors = { name?: string; identifier?: string; password?: string; confirmPassword?: string };
 
 const TOTAL_STEPS = 4;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/** Yalnız Azərbaycanda fəaliyyət göstərən operatorların nömrələri. */
+const AZ_OPERATOR_PHONE = /^\+994(?:10|50|51|55|60|70|77|99)\d{7}$/;
 const HAS_LETTER = /[A-Za-zƏəÖöÜüĞğİıŞşÇç]/;
 const HAS_DIGIT = /\d/;
+/** Ad/soyadda icazə verilən simvollar: Latın + Azərbaycan hərfləri, boşluq, tire, apostrof. */
+const NAME_ALLOWED_CHARS = /^[A-Za-zƏəÖöÜüĞğİıŞşÇç\s'-]+$/;
+const NAME_VOWELS = /[aeiouəıöüAEIOUƏİIÖÜ]/;
+/** Real olmayan, sınaq üçün yazılan adlar. */
+const PLACEHOLDER_NAME_WORDS = ['test', 'fake', 'admin', 'user', 'adminuser'];
+
+/**
+ * Ad və soyad üçün ciddi yoxlama: ən azı 2 söz, hər söz ən azı 2 hərf,
+ * yalnız hərflər/tire/apostrof, hər sözdə sait, rəqəm və simvol yoxdur.
+ * Qayda pozulubsa Azərbaycanca izah qaytarır, keçərsə `null`.
+ */
+function validateFullName(raw: string): string | null {
+  const value = raw.trim().replace(/\s+/g, ' ');
+  if (value.length === 0) return 'Ad və soyadı yaz.';
+
+  const words = value.split(' ');
+  if (words.length < 2) return 'Adı və soyadı ayrı yaz (məsələn, Aysel Məmmədova).';
+
+  for (const word of words) {
+    if (word.length < 2) return 'Hər ad və soyad ən azı 2 hərfdən olmalıdır.';
+    if (!NAME_ALLOWED_CHARS.test(word)) {
+      return 'Yalnız hərflər, tire və apostrof istifadə et. Rəqəm və digər simvollar olmaz.';
+    }
+    if (!NAME_VOWELS.test(word)) return 'Ad və soyad sait hərfsiz ola bilməz. Düzgün yaz.';
+  }
+
+  if (words.some((word) => PLACEHOLDER_NAME_WORDS.includes(word.toLowerCase()))) {
+    return 'Real ad və soyad yaz. Sınaq üçün adlar qəbul edilmir.';
+  }
+
+  return null;
+}
 
 /** "+994 50 123 45 67", "0501234567" və s. formaları vahid E.164 formasına gətirir. */
 function normalizePhone(raw: string): string {
@@ -52,6 +87,13 @@ function normalizePhone(raw: string): string {
   if (digits.startsWith('0')) return `+994${digits.slice(1)}`;
   return `+994${digits}`;
 }
+
+/** Backend xətası kimlik (e-poçt/telefon) sahəsinə aiddirsə onu orada göstəririk. */
+const IDENTIFIER_ERROR_CODES = [
+  'EMAIL_ALREADY_EXISTS',
+  'PHONE_ALREADY_EXISTS',
+  'INVALID_EMAIL_DOMAIN',
+];
 
 export default function OnboardingScreen() {
   const router = useRouter();
@@ -64,6 +106,7 @@ export default function OnboardingScreen() {
 
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
+  const [nameTouched, setNameTouched] = useState(false);
   const [grade, setGrade] = useState<Grade>(11);
   const [examGroup, setExamGroup] = useState<ExamGroup>(1);
   const [gender, setGender] = useState<Gender | null>(null);
@@ -74,31 +117,93 @@ export default function OnboardingScreen() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('+994');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [verifyPending, setVerifyPending] = useState<{
     channel: 'email' | 'whatsapp';
     target: string;
-    token: string;
   } | null>(null);
   const [otpCode, setOtpCode] = useState('');
   const [otpError, setOtpError] = useState<string | null>(null);
   const [otpBusy, setOtpBusy] = useState(false);
+  const [resendBusy, setResendBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleNotice, setGoogleNotice] = useState<string | null>(null);
 
   const hasMinLen = password.length >= 8;
   const hasLetterAndDigit = HAS_LETTER.test(password) && HAS_DIGIT.test(password);
+  const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
+  const nameError = fieldErrors.name ?? (nameTouched ? validateFullName(name) : null);
+
+  const verifyChannel: 'email' | 'whatsapp' = channel === 'email' ? 'email' : 'whatsapp';
+  const verifyTarget = channel === 'email' ? email.trim().toLowerCase() : normalizePhone(phone);
 
   const goBack = () => setStep((current) => Math.max(0, current - 1));
 
-  const submitRegistration = async () => {
+  const prefsPayload = () => ({
+    fullName: name.trim(),
+    grade,
+    examGroup,
+    targetScore,
+    dailyGoalMinutes: dailyGoal,
+  });
+
+  const buildPayload = (): Omit<RegisterApiInput, 'verificationCode' | 'confirmPassword'> => ({
+    fullName: name.trim(),
+    password,
+    ...(gender ? { gender } : {}),
+    ...(age ? { birthYear: new Date().getFullYear() - age } : {}),
+    grade,
+    examGroup,
+    targetScore,
+    ...(channel === 'email' ? { email: email.trim().toLowerCase() } : { phone: normalizePhone(phone) }),
+  });
+
+  /** Onboarding seçimlərini yadda saxlayıb Google OAuth axınını başladır. */
+  const startGoogle = async (rememberPrefs: boolean) => {
+    if (googleBusy) return;
+    setGoogleBusy(true);
+    setGoogleNotice(null);
+
+    try {
+      const status = await api.auth.googleStatus();
+      if (!status.configured) {
+        setGoogleNotice('Google ilə giriş tezliklə aktiv olacaq');
+        return;
+      }
+
+      if (rememberPrefs) {
+        updateOnboardingPrefs(prefsPayload());
+      }
+
+      const started = await Linking.openURL(api.auth.googleStartUrl('biliklab://auth-callback'));
+      if (!started) {
+        setGoogleNotice('Brauzer açılmadı. Yenidən cəhd et.');
+      }
+    } catch (reason) {
+      setGoogleNotice(
+        reason instanceof ApiError ? reason.message : 'Google ilə giriş mümkün olmadı. Yenidən cəhd et.'
+      );
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
+
+  /** Step 4-ü tərk etmədən yalnız təsdiq kodu göndərir — hesab hələ yaradılmır. */
+  const requestVerificationCode = async () => {
     const nextErrors: FieldErrors = {};
-    if (name.trim().length < 2) nextErrors.name = 'Ad və soyadı yaz.';
+
+    const nameIssue = validateFullName(name);
+    if (nameIssue) nextErrors.name = nameIssue;
 
     if (channel === 'email') {
-      if (!EMAIL_REGEX.test(email.trim())) nextErrors.identifier = 'Düzgün e-poçt ünvanı yaz.';
-    } else if (!AZ_PHONE_E164_REGEX.test(normalizePhone(phone))) {
-      nextErrors.identifier = 'Nömrəni +994501234567 formasında yaz.';
+      if (!EMAIL_REGEX.test(email.trim())) {
+        nextErrors.identifier = 'Düzgün e-poçt ünvanı yaz.';
+      }
+    } else if (!AZ_OPERATOR_PHONE.test(normalizePhone(phone))) {
+      nextErrors.identifier = 'Nömrəni +994501234567 formasında yaz. Operator dəstəklənmir.';
     }
 
     if (password.length < 8) {
@@ -107,22 +212,73 @@ export default function OnboardingScreen() {
       nextErrors.password = 'Şifrədə ən azı 1 hərf və 1 rəqəm olmalıdır.';
     }
 
+    if (nextErrors.password === undefined && confirmPassword !== password) {
+      nextErrors.confirmPassword = 'Şifrələr uyğun deyil. Yenidən yaz.';
+    }
+
     setFieldErrors(nextErrors);
+    setFormError(null);
     if (Object.keys(nextErrors).length > 0) return;
 
-    const payload: RegisterInput = {
-      fullName: name.trim(),
-      password,
-      ...(gender ? { gender } : {}),
-      ...(age ? { birthYear: new Date().getFullYear() - age } : {}),
-      grade,
-      examGroup,
-      targetScore,
-      ...(channel === 'email' ? { email: email.trim() } : { phone: normalizePhone(phone) }),
-    };
-
     setBusy(true);
-    setFormError(null);
+    try {
+      await api.auth.sendVerification({
+        channel: verifyChannel,
+        target: verifyTarget,
+        purpose: 'register',
+      });
+      setOtpCode('');
+      setOtpError(null);
+      setVerifyPending({ channel: verifyChannel, target: verifyTarget });
+    } catch (reason) {
+      if (reason instanceof ApiError) {
+        if (IDENTIFIER_ERROR_CODES.includes(reason.code)) {
+          setFieldErrors({ identifier: reason.message });
+        } else {
+          setFormError(reason.message);
+        }
+      } else {
+        setFormError('Təsdiq kodu göndərilmədi. Yenidən cəhd et.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resendCode = async () => {
+    if (!verifyPending || resendBusy) return;
+    setResendBusy(true);
+    setOtpError(null);
+    try {
+      await api.auth.sendVerification({
+        channel: verifyPending.channel,
+        target: verifyPending.target,
+        purpose: 'register',
+      });
+      setOtpCode('');
+    } catch (reason) {
+      setOtpError(reason instanceof ApiError ? reason.message : 'Kod göndərilmədi. Yenidən cəhd et.');
+    } finally {
+      setResendBusy(false);
+    }
+  };
+
+  const createAccount = async () => {
+    if (!verifyPending) return;
+    const cleaned = otpCode.replace(/\D/g, '');
+    if (cleaned.length !== 6) {
+      setOtpError('6 rəqəmli təsdiq kodunu yaz.');
+      return;
+    }
+
+    setOtpBusy(true);
+    setOtpError(null);
+
+    const payload: RegisterApiInput = {
+      ...buildPayload(),
+      confirmPassword,
+      verificationCode: cleaned,
+    };
 
     try {
       const response = await api.auth.register(payload);
@@ -133,52 +289,33 @@ export default function OnboardingScreen() {
         user: response.user,
       });
 
-      updateOnboardingPrefs({
-        fullName: payload.fullName,
-        grade,
-        examGroup,
-        targetScore,
-        dailyGoalMinutes: dailyGoal,
-      });
+      updateOnboardingPrefs(prefsPayload());
 
       await api.auth
-        .updateOnboarding(
-          { fullName: payload.fullName, grade, examGroup, targetScore, dailyGoalMinutes: dailyGoal },
-          response.tokens.accessToken
-        )
+        .updateOnboarding(prefsPayload(), response.tokens.accessToken)
         .catch(() => {
           // Profil yenilənməsə də hesab yaradılıb — istifadəçini bloklamırıq.
         });
 
-      const verifyChannel: 'email' | 'whatsapp' = channel === 'email' ? 'email' : 'whatsapp';
-      const verifyTarget = channel === 'email' ? email.trim().toLowerCase() : normalizePhone(phone);
-
-      try {
-        await api.auth.sendVerification({
-          channel: verifyChannel,
-          target: verifyTarget,
-          purpose: 'register',
-        });
-        setVerifyPending({
-          channel: verifyChannel,
-          target: verifyTarget,
-          token: response.tokens.accessToken,
-        });
-        return;
-      } catch {
-        // E-poçt/WhatsApp göndərmə servisi hələ qoşulmayıbsa istifadəçini bloklamırıq.
-      }
-
       completeOnboarding();
       router.replace(ROUTES.today);
-    } catch (error) {
-      if (error instanceof ApiError && (error.code === 'EMAIL_ALREADY_EXISTS' || error.code === 'PHONE_ALREADY_EXISTS')) {
-        setFieldErrors({ identifier: error.message });
+    } catch (reason) {
+      if (reason instanceof ApiError) {
+        if (reason.code === 'INVALID_OTP' || reason.code === 'OTP_EXPIRED') {
+          setOtpError(reason.message);
+        } else if (IDENTIFIER_ERROR_CODES.includes(reason.code)) {
+          // Kod düzgün olsa da identifikator artıq mövcuddur — Step 4-ə qayıdırıq.
+          setVerifyPending(null);
+          setFieldErrors({ identifier: reason.message });
+          setFormError(reason.message);
+        } else {
+          setOtpError(reason.message);
+        }
       } else {
-        setFormError(error instanceof ApiError ? error.message : 'Qeydiyyat alınmadı. Yenidən cəhd et.');
+        setOtpError('Hesab yaradılmadı. Yenidən cəhd et.');
       }
     } finally {
-      setBusy(false);
+      setOtpBusy(false);
     }
   };
 
@@ -205,8 +342,20 @@ export default function OnboardingScreen() {
 
         <View style={{ marginTop: space.xl, gap: space.xs }}>
           <Button label="Başlayaq" onPress={() => setStep(1)} />
+          <Button
+            label="Google ilə davam et"
+            variant="secondary"
+            onPress={() => void startGoogle(false)}
+            loading={googleBusy}
+          />
           <Button label="Hesabım var" variant="ghost" onPress={() => router.push(ROUTES.login)} />
         </View>
+
+        {googleNotice ? (
+          <Txt variant="footnote" tone="secondary" align="center">
+            {googleNotice}
+          </Txt>
+        ) : null}
       </Screen>
     );
   }
@@ -220,8 +369,16 @@ export default function OnboardingScreen() {
         onBack={goBack}
         footer={{
           label: 'Davam et',
-          onPress: () => setStep(2),
-          disabled: name.trim().length < 2 || gender === null || age === null,
+          onPress: () => {
+            const issue = validateFullName(name);
+            if (issue) {
+              setFieldErrors({ name: issue });
+              return;
+            }
+            setFieldErrors({});
+            setStep(2);
+          },
+          disabled: validateFullName(name) !== null || gender === null || age === null,
         }}
       >
         <View style={{ gap: space.xs }}>
@@ -236,10 +393,14 @@ export default function OnboardingScreen() {
         <TextField
           label="Ad və soyad"
           value={name}
-          onChangeText={setName}
+          onChangeText={(value) => {
+            setName(value);
+            setFieldErrors((current) => ({ ...current, name: undefined }));
+          }}
+          onBlur={() => setNameTouched(true)}
           placeholder="Məsələn, Aysel Məmmədova"
           autoCapitalize="words"
-          error={fieldErrors.name ?? null}
+          error={nameError}
           accessibilityLabel="Ad və soyad"
         />
 
@@ -319,46 +480,20 @@ export default function OnboardingScreen() {
     );
   }
 
-  const confirmOtp = async () => {
-    if (!verifyPending) return;
-    const cleaned = otpCode.replace(/\D/g, '');
-    if (cleaned.length !== 6) {
-      setOtpError('6 rəqəmli təsdiq kodunu yaz.');
-      return;
-    }
-    setOtpBusy(true);
-    setOtpError(null);
-    try {
-      await api.auth.verifyCode(
-        {
-          channel: verifyPending.channel,
-          target: verifyPending.target,
-          purpose: 'register',
-          code: cleaned,
-        },
-        verifyPending.token
-      );
-      completeOnboarding();
-      router.replace(ROUTES.today);
-    } catch (reason) {
-      setOtpError(reason instanceof ApiError ? reason.message : 'Kod təsdiqlənmədi. Yenidən cəhd et.');
-    } finally {
-      setOtpBusy(false);
-    }
-  };
-
+  /* --------------------------- Təsdiq kodu ekranı --------------------------- */
   if (verifyPending) {
     return (
       <StepShell
         step={3}
         total={TOTAL_STEPS}
         onBack={() => {
-          completeOnboarding();
-          router.replace(ROUTES.today);
+          setVerifyPending(null);
+          setOtpCode('');
+          setOtpError(null);
         }}
         footer={{
-          label: 'Təsdiqlə',
-          onPress: () => void confirmOtp(),
+          label: 'Təsdiqlə və hesab yarat',
+          onPress: () => void createAccount(),
           loading: otpBusy,
         }}
       >
@@ -379,7 +514,7 @@ export default function OnboardingScreen() {
                 {verifyPending.channel === 'email' ? 'E-poçt təsdiqi' : 'WhatsApp təsdiqi'}
               </Txt>
               <Txt variant="footnote" tone="secondary">
-                Kod 10 dəqiqə ərzində etibarlıdır.
+                Kod 10 dəqiqə ərzində etibarlıdır. Kod olmadan hesab yaradılmır.
               </Txt>
             </View>
           </View>
@@ -388,7 +523,7 @@ export default function OnboardingScreen() {
         <TextField
           label="6 rəqəmli kod"
           value={otpCode}
-          onChangeText={(val) => setOtpCode(val.replace(/\D/g, '').slice(0, 6))}
+          onChangeText={(value) => setOtpCode(value.replace(/\D/g, '').slice(0, 6))}
           placeholder="000000"
           keyboardType="number-pad"
           maxLength={6}
@@ -397,12 +532,10 @@ export default function OnboardingScreen() {
         />
 
         <Button
-          label="Sonra təsdiqlə"
+          label="Kodu yenidən göndər"
           variant="ghost"
-          onPress={() => {
-            completeOnboarding();
-            router.replace(ROUTES.today);
-          }}
+          onPress={() => void resendCode()}
+          loading={resendBusy}
         />
       </StepShell>
     );
@@ -415,8 +548,8 @@ export default function OnboardingScreen() {
       total={TOTAL_STEPS}
       onBack={goBack}
       footer={{
-        label: 'Hesab yarat',
-        onPress: () => void submitRegistration(),
+        label: 'Təsdiq kodu göndər',
+        onPress: () => void requestVerificationCode(),
         loading: busy,
       }}
     >
@@ -438,6 +571,7 @@ export default function OnboardingScreen() {
         onChange={(next) => {
           setChannel(next);
           setFieldErrors({});
+          setFormError(null);
         }}
       />
 
@@ -476,6 +610,17 @@ export default function OnboardingScreen() {
         accessibilityLabel="Şifrə"
       />
 
+      <TextField
+        label="Təkrar şifrə"
+        value={confirmPassword}
+        onChangeText={setConfirmPassword}
+        placeholder="Şifrəni təkrar yaz"
+        secure
+        autoCapitalize="none"
+        error={fieldErrors.confirmPassword ?? null}
+        accessibilityLabel="Təkrar şifrə"
+      />
+
       <View style={{ gap: space.xxs }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
           {hasMinLen ? <Check size={14} color={p.positive} /> : <Circle size={14} color={p.textTertiary} />}
@@ -493,6 +638,16 @@ export default function OnboardingScreen() {
             Ən azı 1 hərf və 1 rəqəm
           </Txt>
         </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+          {passwordsMatch ? (
+            <Check size={14} color={p.positive} />
+          ) : (
+            <Circle size={14} color={p.textTertiary} />
+          )}
+          <Txt variant="caption" tone={passwordsMatch ? 'positive' : 'tertiary'}>
+            Şifrələr uyğundur
+          </Txt>
+        </View>
       </View>
 
       {formError ? (
@@ -501,12 +656,25 @@ export default function OnboardingScreen() {
         </Txt>
       ) : null}
 
-      <Button
-        label="Hesabım var"
-        variant="ghost"
-        onPress={() => router.push(ROUTES.login)}
-        style={{ alignSelf: 'center' }}
-      />
+      <View style={{ gap: space.xs }}>
+        <Button
+          label="Google ilə davam et"
+          variant="secondary"
+          onPress={() => void startGoogle(true)}
+          loading={googleBusy}
+        />
+        {googleNotice ? (
+          <Txt variant="footnote" tone="secondary" align="center">
+            {googleNotice}
+          </Txt>
+        ) : null}
+        <Button
+          label="Hesabım var"
+          variant="ghost"
+          onPress={() => router.push(ROUTES.login)}
+          style={{ alignSelf: 'center' }}
+        />
+      </View>
     </StepShell>
   );
 }

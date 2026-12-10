@@ -33,11 +33,14 @@ export function BetaAuthGate({ onAuthenticated }: BetaAuthGateProps) {
   const [mode, setMode] = useState<Mode>('login');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [verificationCode, setVerificationCode] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [grade, setGrade] = useState('11');
   const [examGroup, setExamGroup] = useState('1');
-  const [busy, setBusy] = useState<'login' | 'register' | 'demo' | null>(null);
+  const [busy, setBusy] = useState<'login' | 'register' | 'otp' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
@@ -62,13 +65,37 @@ export function BetaAuthGate({ onAuthenticated }: BetaAuthGateProps) {
   const handleRegister = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-    setBusy('register');
 
+    if (password !== confirmPassword) {
+      setError('Şifrələr uyğun gəlmir.');
+      return;
+    }
+
+    if (!otpSent) {
+      setBusy('otp');
+      try {
+        await apiClient.auth.sendVerification({
+          channel: 'email',
+          target: email.trim(),
+          purpose: 'register',
+        });
+        setOtpSent(true);
+      } catch (reason) {
+        setError(reason instanceof ApiClientError ? reason.message : 'Təsdiq kodu göndərilmədi.');
+      } finally {
+        setBusy(null);
+      }
+      return;
+    }
+
+    setBusy('register');
     try {
       const result = await apiClient.auth.register({
         fullName: fullName.trim(),
         email: email.trim(),
         password,
+        confirmPassword,
+        verificationCode: verificationCode.replace(/\D/g, '').slice(0, 6),
         grade: Number(grade) as Grade,
         examGroup: Number(examGroup) as ExamGroup,
         targetScore: 200,
@@ -196,9 +223,27 @@ export function BetaAuthGate({ onAuthenticated }: BetaAuthGateProps) {
               type="password"
               value={password}
               onChange={setPassword}
-              placeholder="minimum 6 simvol"
+              placeholder="Ən azı 8 simvol, hərf və rəqəm"
               autoComplete="new-password"
             />
+            <TextInput
+              id="beta-register-confirm-password"
+              label="Təkrar şifrə"
+              type="password"
+              value={confirmPassword}
+              onChange={setConfirmPassword}
+              placeholder="Şifrəni yenidən yazın"
+              autoComplete="new-password"
+            />
+            {otpSent ? (
+              <TextInput
+                id="beta-register-otp"
+                label="6 rəqəmli e-poçt təsdiq kodu"
+                value={verificationCode}
+                onChange={(val) => setVerificationCode(val.replace(/\D/g, '').slice(0, 6))}
+                placeholder="000000"
+              />
+            ) : null}
 
             <div className="grid gap-3 sm:grid-cols-2">
               <SelectInput id="beta-register-grade" label="Sinif" value={grade} onChange={setGrade} options={GRADE_OPTIONS} />
@@ -213,8 +258,8 @@ export function BetaAuthGate({ onAuthenticated }: BetaAuthGateProps) {
 
             {error ? <ErrorNote message={error} /> : null}
 
-            <PrimaryButton type="submit" fullWidth busy={busy === 'register'}>
-              Hesab yarat və davam et
+            <PrimaryButton type="submit" fullWidth busy={busy === 'register' || busy === 'otp'}>
+              {otpSent ? 'Təsdiqlə və hesab yarat' : 'Təsdiq kodu göndər'}
             </PrimaryButton>
           </form>
         )}

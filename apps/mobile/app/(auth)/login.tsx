@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, ShieldAlert } from 'lucide-react-native';
@@ -25,6 +25,8 @@ export default function LoginScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lockedOut, setLockedOut] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleNotice, setGoogleNotice] = useState<string | null>(null);
 
   const hydrate = async (accessToken: string) => {
     const [summary, quota, parent] = await Promise.allSettled([
@@ -75,6 +77,33 @@ export default function LoginScreen() {
       }
     } finally {
       setBusy(false);
+    }
+  };
+
+  const startGoogle = async () => {
+    if (googleBusy) return;
+    setGoogleBusy(true);
+    setGoogleNotice(null);
+    setLockedOut(false);
+    setError(null);
+
+    try {
+      const status = await api.auth.googleStatus();
+      if (!status.configured) {
+        setGoogleNotice('Google ilə giriş tezliklə aktiv olacaq');
+        return;
+      }
+
+      const opened = await Linking.openURL(api.auth.googleStartUrl('biliklab://auth-callback'));
+      if (!opened) {
+        setGoogleNotice('Brauzer açılmadı. Yenidən cəhd et.');
+      }
+    } catch (reason) {
+      setGoogleNotice(
+        reason instanceof ApiError ? reason.message : 'Google ilə giriş mümkün olmadı. Yenidən cəhd et.'
+      );
+    } finally {
+      setGoogleBusy(false);
     }
   };
 
@@ -152,6 +181,17 @@ export default function LoginScreen() {
 
           <View style={{ marginTop: space.xs, gap: space.xs }}>
             <Button label="Daxil ol" onPress={() => void signIn()} loading={busy} />
+            <Button
+              label="Google ilə daxil ol"
+              variant="secondary"
+              onPress={() => void startGoogle()}
+              loading={googleBusy}
+            />
+            {googleNotice ? (
+              <Txt variant="footnote" tone="secondary" align="center">
+                {googleNotice}
+              </Txt>
+            ) : null}
             <Button
               label="Hesabın yoxdur? Qeydiyyatdan keç"
               variant="ghost"
