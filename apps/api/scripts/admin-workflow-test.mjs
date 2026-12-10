@@ -18,9 +18,13 @@ const worker = new Miniflare({
     JWT_SECRET: jwtSecret, ADMIN_ALLOWED_ORIGINS: origin,
     AI_GATEWAY_URL: 'https://models.example.test', AI_API_KEY: 'local-test',
     ADMIN_CODE_MODEL: 'test-code-model', MISTRAL_RESEARCH_API_KEY: 'local-research-test',
+    CODE_WORKER_GITHUB_TOKEN: 'local-github-test',
   },
   outboundService: async (request) => {
     providerRequest = await request.json();
+    if (new URL(request.url).hostname === 'api.github.com') {
+      return Response.json({ workflow_run_id: 12345 });
+    }
     if (new URL(request.url).hostname === 'api.mistral.ai') {
       return Response.json({
         outputs: [
@@ -112,6 +116,18 @@ try {
   assert.equal(research.status, 200);
   assert.equal(providerRequest.store, false);
   assert.deepEqual((await research.json()).sources, [{ url: 'https://dim.gov.az/', title: 'DİM' }]);
+  const queued = await send('/code-workflow', 'POST', adminToken, JSON.stringify({
+    task: 'Refine the formatter', files: ['apps/web/src/lib/formatText.ts'],
+  }));
+  assert.equal(queued.status, 200);
+  assert.deepEqual(providerRequest, {
+    ref: 'main', inputs: { task: 'Refine the formatter', files: 'apps/web/src/lib/formatText.ts' },
+  });
+  assert.equal((await queued.json()).url, 'https://github.com/aqilmuraudov/biliklab/actions/runs/12345');
+  const outside = await send('/code-workflow', 'POST', adminToken, JSON.stringify({
+    task: 'Invalid target', files: ['apps/web/src/../../credentials.ts'],
+  }));
+  assert.equal(outside.status, 400);
   console.log('Admin settings, access controls, draft review, library, code proposal, and research flows passed.');
 } finally {
   await worker.dispose();
