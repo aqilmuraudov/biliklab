@@ -5,7 +5,7 @@ import { isAbsolute, relative, resolve } from 'node:path';
 const task = process.env.TASK?.trim();
 const key = process.env.MISTRAL_API_KEY?.trim();
 const paths = [...new Set((process.env.SOURCE_FILES ?? '').split(',').map((file) => file.trim()).filter(Boolean))];
-const sourcePath = /^(?:apps\/(?:api|web)\/src|packages\/shared\/src)\/(?:[\w.-]+\/)*[\w.-]+\.(?:tsx?|jsx?|css)$/;
+const sourcePath = /^(?:apps\/(?:api|web)\/src|apps\/mobile\/(?:app|src)|packages\/shared\/src)\/(?:[\w.()\[\]-]+\/)*[\w.()\[\]-]+\.(?:tsx?|jsx?|css)$/;
 const maxSourceSize = 40000;
 
 if (!task || task.length > 4000 || !key || !paths.length || paths.length > 5) {
@@ -18,7 +18,7 @@ for (const file of paths) {
   if (!sourcePath.test(file) || file.split('/').some((part) => part === '.' || part === '..')) {
     throw new Error('Choose source files in an allowed directory.');
   }
-  execFileSync('git', ['ls-files', '--error-unmatch', '--', file], { stdio: 'ignore' });
+  execFileSync('git', ['--literal-pathspecs', 'ls-files', '--error-unmatch', '--', file], { stdio: 'ignore' });
   const absolute = resolve(root, file);
   const actual = await realpath(absolute);
   const fromRoot = relative(root, actual);
@@ -85,6 +85,6 @@ for (const { path, content } of files) {
   await writeFile(path, lines.join('\n'), 'utf8');
 }
 
-const patch = execFileSync('git', ['diff', '--binary', '--', ...paths], { encoding: 'utf8' });
+const patch = execFileSync('git', ['--literal-pathspecs', 'diff', '--binary', '--', ...paths], { encoding: 'utf8' });
 if (!patch.trim()) throw new Error('The proposal left the source unchanged.');
 await writeFile('code-worker.patch', patch, 'utf8');

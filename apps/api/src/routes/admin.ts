@@ -46,7 +46,7 @@ const settingsInput = z.object({
 const codeWorkerInput = z.object({
   task: z.string().trim().min(1).max(4000),
   files: z.array(z.string().trim().max(240).regex(
-    /^(?:apps\/(?:api|web)\/src|packages\/shared\/src)\/(?:[\w.-]+\/)*[\w.-]+\.(?:tsx?|jsx?|css)$/,
+    /^(?:apps\/(?:api|web)\/src|apps\/mobile\/(?:app|src)|packages\/shared\/src)\/(?:[\w.()\[\]-]+\/)*[\w.()\[\]-]+\.(?:tsx?|jsx?|css)$/,
   ).refine((file) => !file.split('/').some((part) => part === '.' || part === '..'))).min(1).max(5),
 });
 

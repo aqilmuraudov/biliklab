@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       files:
-        description: Comma-separated source paths under apps/api/src, apps/web/src or packages/shared/src
+        description: Comma-separated paths in API, web, mobile or shared TypeScript source
         required: true
         type: string
 
@@ -67,5 +67,6 @@ jobs:
             --mount "type=bind,source=$PWD,target=/workspace" --workdir /workspace node:24-bookworm-slim \
             sh -ec 'node node_modules/typescript/bin/tsc --noEmit -p apps/api/tsconfig.json
                     node node_modules/typescript/bin/tsc --noEmit -p apps/web/tsconfig.json
+                    node node_modules/typescript/bin/tsc --noEmit -p apps/mobile/tsconfig.json
                     cd apps/web
                     node ../../node_modules/vite/bin/vite.js build'
