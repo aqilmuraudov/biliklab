@@ -25,6 +25,7 @@ import {
   TUSI_SECURITY_RESPONSE_REMINDER, TUSI_SECURITY_RULES,
 } from '../lib/tusi-settings';
 import { buildTusiSystemPrompt, loadVerifiedKnowledgeForPrompt, type StudentContext } from './ai';
+import { adminDataRoutes } from './admin-data';
 import type { AppEnv } from '../types/env';
 
 export const requireAdmin = createMiddleware<AppEnv>(async (c, next) => {
@@ -36,6 +37,8 @@ export const requireAdmin = createMiddleware<AppEnv>(async (c, next) => {
 });
 
 export const adminRoutes = new Hono<AppEnv>();
+
+adminRoutes.route('/data', adminDataRoutes);
 
 const requireOwnerRole = createMiddleware<AppEnv>(async (c, next) => {
   if (c.get('role') !== 'admin') {

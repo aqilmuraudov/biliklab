@@ -28,6 +28,7 @@ import type {
 import { SUBJECT_IDS } from '@biliklab/shared';
 import { AppHeader } from '../components/AppHeader';
 import { AdminAssistant } from './AdminAssistant';
+import { AdminDataPanel } from './AdminDataPanel';
 import { AdminTusiSettings } from './AdminTusiSettings';
 import { TurnstileWidget, getTurnstileSiteKey } from '../components/TurnstileWidget';
 import { ApiClientError } from '../lib/apiClient';
@@ -254,8 +255,9 @@ function toChunkDrafts(chunks: KnowledgeChunkDto[]): EditableChunkDraft[] {
 
 /** `/admin` — Tusi Admin Bilik Kitabxanası */
 export function AdminCmsPage() {
-  const [workspace, setWorkspace] = useState<'assistant' | 'settings' | 'library'>('assistant');
+  const [workspace, setWorkspace] = useState<'assistant' | 'settings' | 'library' | 'data'>('assistant');
   const [openedSettings, setOpenedSettings] = useState(false);
+  const [openedData, setOpenedData] = useState(false);
   const [token, setToken] = useState<string | null>(() => readAdminSessionToken());
 
   // Giriş formu (heç bir sabit şifrə və ya demo düymə yoxdur)
@@ -730,11 +732,13 @@ export function AdminCmsPage() {
             ['assistant', 'Köməkçi'],
             ['settings', 'Tusi ayarları'],
             ['library', 'Kitabxana'],
+            ['data', 'Baza'],
           ] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={workspace === id}
               onClick={() => {
                 setWorkspace(id);
                 if (id === 'settings') setOpenedSettings(true);
+                if (id === 'data') setOpenedData(true);
               }}
               className={`min-h-10 rounded-xl border px-3 text-sm font-semibold ${workspace === id ? 'border-[#C24C1B] bg-[#C24C1B] text-white' : 'border-black/15 bg-white dark:border-white/15 dark:bg-white/5'}`}>
               {label}
@@ -752,6 +756,10 @@ export function AdminCmsPage() {
         </div>
         <div hidden={workspace !== 'settings'}>
           {openedSettings && <AdminTusiSettings token={token} onOpenLibrary={() => setWorkspace('library')} />}
+        </div>
+
+        <div hidden={workspace !== 'data'}>
+          {openedData && <AdminDataPanel token={token} />}
         </div>
 
         <div hidden={workspace !== 'library'}>
