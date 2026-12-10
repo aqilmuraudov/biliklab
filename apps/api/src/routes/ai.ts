@@ -469,38 +469,96 @@ const KNOWLEDGE_STOPWORDS = new Set<string>([
   'please',
   'explain',
   'tell',
+  // Common Azerbaijani discourse / question filler words
+  'həll',
+  'hell',
+  'sonra',
+  'verir',
+  'tapmaq',
+  'olar',
+  'edim',
+  'edirəm',
+  'edirem',
+  'etmək',
+  'etmek',
+  'olsa',
+  'olur',
+  'necə',
+  'nece',
+  'nədir',
+  'nedir',
+  'izah',
+  'məsələ',
+  'mesele',
+  'sual',
+  'cavab',
+  'haqqında',
+  'haqqinda',
+  'barədə',
+  'barede',
+  'yaz',
+  'kömək',
+  'komek',
+  'mənə',
+  'mene',
+  'deyə',
+  'deye',
+  'istəyirəm',
+  'isteyirem',
+  'hesablayım',
+  'hesablayim',
 ]);
 
+function normalizeAzSearch(text: string): string {
+  return text.normalize('NFKC').replace(/İ/g, 'i').toLowerCase().replace(/\u0307/g, '');
+}
+
+function foldAzDiacritics(text: string): string {
+  return normalizeAzSearch(text)
+    .replace(/ə/g, 'e')
+    .replace(/ı/g, 'i')
+    .replace(/ö/g, 'o')
+    .replace(/ü/g, 'u')
+    .replace(/ş/g, 's')
+    .replace(/ç/g, 'c')
+    .replace(/ğ/g, 'g');
+}
+
 function tokenizeKnowledgeKeywords(prompt: string, config: TusiKnowledgeConfig): string[] {
-  const tokens = prompt.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-  const keywords = new Set<string>();
+  const tokens = normalizeAzSearch(prompt).match(/[\p{L}\p{N}]+/gu) ?? [];
+  const unique = new Set<string>();
 
   for (const token of tokens) {
     if (token.length < config.minKeywordLength) continue;
-    if (KNOWLEDGE_STOPWORDS.has(token)) continue;
-    keywords.add(token);
-    if (keywords.size >= config.keywordLimit) break;
+    if (KNOWLEDGE_STOPWORDS.has(token) || KNOWLEDGE_STOPWORDS.has(foldAzDiacritics(token))) continue;
+    unique.add(token);
   }
 
-  return [...keywords];
+  // Prefer longer, more specific domain terms over short early filler words.
+  return [...unique]
+    .sort((a, b) => b.length - a.length)
+    .slice(0, config.keywordLimit);
 }
 
 function scoreKnowledgeChunk(content: string, sourceRef: string, keywords: string[]): number {
+  const foldedContent = foldAzDiacritics(content);
+  const foldedSource = foldAzDiacritics(sourceRef);
   let score = 0;
   for (const keyword of keywords) {
-    // Azerbaijani is agglutinative, so a prefix hit ("tənlik" in "tənliklər") is real signal,
-    // but it must weigh less than a whole-word hit — otherwise "hiss" (feel) matches
-    // "hissə" (part) and unrelated prompts pull in the wrong source.
+    const foldedKeyword = foldAzDiacritics(keyword);
     const wordPattern = new RegExp(`(?<![\\p{L}\\p{N}])${keyword}(?![\\p{L}\\p{N}])`, 'u');
-    if (wordPattern.test(content)) {
+    const foldedWordPattern = new RegExp(`(?<![\\p{L}\\p{N}])${foldedKeyword}(?![\\p{L}\\p{N}])`, 'u');
+    if (wordPattern.test(content) || foldedWordPattern.test(foldedContent)) {
       score += 3;
-    } else if (content.includes(keyword)) {
-      score += 1;
-    } else if (wordPattern.test(sourceRef)) {
-      score += 1;
-    } else if (keyword.length >= 6) {
-      const stem = keyword.slice(0, Math.max(5, keyword.length - 3));
-      if (content.includes(stem) || sourceRef.includes(stem)) {
+    } else if (wordPattern.test(sourceRef) || foldedWordPattern.test(foldedSource)) {
+      score += 2;
+    } else if (content.includes(keyword) || foldedContent.includes(foldedKeyword)) {
+      score += 1.5;
+    } else if (sourceRef.includes(keyword) || foldedSource.includes(foldedKeyword)) {
+      score += 1.5;
+    } else if (foldedKeyword.length >= 5) {
+      const stem = foldedKeyword.slice(0, Math.max(4, foldedKeyword.length - 2));
+      if (foldedContent.includes(stem) || foldedSource.includes(stem)) {
         score += 1;
       }
     }
@@ -570,6 +628,27 @@ export async function loadVerifiedKnowledgeForPrompt(
       .orderBy(desc(schema.knowledgeChunks.createdAt))
       .limit(effectiveKnowledge.queryLimit)
       .all();
+
+    // Fallback for diacritic-free Azerbaijani queries (e.g., "ismin hallari", "faizi nece")
+    if (rows.length === 0) {
+      rows = await db
+        .select({
+          id: schema.knowledgeChunks.id,
+          subjectId: schema.knowledgeChunks.subjectId,
+          sourceRef: schema.knowledgeChunks.sourceRef,
+          content: schema.knowledgeChunks.content,
+        })
+        .from(schema.knowledgeChunks)
+        .innerJoin(schema.knowledgeDocuments, eq(schema.knowledgeChunks.documentId, schema.knowledgeDocuments.id))
+        .where(and(
+          eq(schema.knowledgeChunks.isVerified, 1),
+          eq(schema.knowledgeDocuments.status, 'verified'),
+          inArray(schema.knowledgeChunks.subjectId, allowedSubjects),
+        ))
+        .orderBy(desc(schema.knowledgeChunks.createdAt))
+        .limit(effectiveKnowledge.queryLimit)
+        .all();
+    }
   } catch (err) {
     console.error('Verified knowledge lookup failed:', err);
     return [];
@@ -580,10 +659,10 @@ export async function loadVerifiedKnowledgeForPrompt(
   }
 
   const weakSubjects = new Set(weakSubjectIds);
-  const scored = rows
+  const ranked = rows
     .map((row) => {
-      const content = row.content.normalize('NFKC').toLowerCase();
-      const sourceRef = row.sourceRef.normalize('NFKC').toLowerCase();
+      const content = normalizeAzSearch(row.content);
+      const sourceRef = normalizeAzSearch(row.sourceRef);
       let score = scoreKnowledgeChunk(content, sourceRef, keywords);
       if (score > 0 && weakSubjects.has(row.subjectId)) {
         score += effectiveKnowledge.weakSubjectBoost;
@@ -592,6 +671,10 @@ export async function loadVerifiedKnowledgeForPrompt(
     })
     .filter((entry) => entry.score >= effectiveKnowledge.minScore)
     .sort((a, b) => b.score - a.score);
+
+  const topScore = ranked[0]?.score ?? 0;
+  const relativeFloor = Math.max(effectiveKnowledge.minScore, topScore * 0.5);
+  const scored = ranked.filter((entry) => entry.score >= relativeFloor);
 
   const selected: VerifiedKnowledgeChunk[] = [];
   let totalChars = 0;
