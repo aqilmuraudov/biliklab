@@ -134,9 +134,12 @@ practiceRoutes.get('/session', optionalAuth, async (c) => {
       dimPoints: schema.questions.dimPoints,
       topicTitleAz: schema.topics.titleAz,
       dimFrequency: schema.topics.dimFrequency,
+      passageTitleAz: schema.passages.titleAz,
+      passageContentMarkdown: schema.passages.contentMarkdown,
     })
     .from(schema.questions)
     .innerJoin(schema.topics, eq(schema.questions.topicId, schema.topics.id))
+    .leftJoin(schema.passages, eq(schema.questions.passageId, schema.passages.id))
     .where(and(...conditions))
     .all();
 
@@ -238,7 +241,12 @@ practiceRoutes.get('/session', optionalAuth, async (c) => {
   }
 
   const questions: PracticeSessionQuestionDto[] = selectedRows.map((row) => ({
-    ...toQuestionPublicDto(row),
+    ...toQuestionPublicDto({
+      ...row,
+      promptMarkdown: row.passageContentMarkdown
+        ? `${row.passageTitleAz ? `${row.passageTitleAz}\n\n` : ''}${row.passageContentMarkdown}\n\n${row.promptMarkdown}`
+        : row.promptMarkdown,
+    }),
     topicTitleAz: row.topicTitleAz,
   }));
 

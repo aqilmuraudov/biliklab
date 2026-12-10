@@ -100,9 +100,12 @@ examRoutes.post('/:examId/start', requireAuth, async (c) => {
       optionsJson: schema.questions.optionsJson,
       dimPoints: schema.questions.dimPoints,
       pointWeight: schema.examQuestions.pointWeight,
+      passageTitleAz: schema.passages.titleAz,
+      passageContentMarkdown: schema.passages.contentMarkdown,
     })
     .from(schema.examQuestions)
     .innerJoin(schema.questions, eq(schema.examQuestions.questionId, schema.questions.id))
+    .leftJoin(schema.passages, eq(schema.questions.passageId, schema.passages.id))
     .where(and(eq(schema.examQuestions.examId, examId), eq(schema.questions.isPublished, 1)))
     .orderBy(asc(schema.examQuestions.sortOrder))
     .all();
@@ -121,7 +124,9 @@ examRoutes.post('/:examId/start', requireAuth, async (c) => {
       examStage: row.examStage,
       questionType: row.questionType,
       difficulty: row.difficulty,
-      promptMarkdown: row.promptMarkdown,
+      promptMarkdown: row.passageContentMarkdown
+        ? `${row.passageTitleAz ? `${row.passageTitleAz}\n\n` : ''}${row.passageContentMarkdown}\n\n${row.promptMarkdown}`
+        : row.promptMarkdown,
       mediaR2Key: row.mediaR2Key,
       optionsJson: row.optionsJson,
       dimPoints: row.pointWeight > 0 ? row.pointWeight : row.dimPoints,
