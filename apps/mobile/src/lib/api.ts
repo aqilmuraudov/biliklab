@@ -15,6 +15,8 @@ import type {
   DiagnosticAnswerResponse,
   DiagnosticCompleteResponse,
   DiagnosticStartResponse,
+  ExamAttemptSummaryDto,
+  ExamDebriefDto,
   ExamGroup,
   ExamResultDto,
   ExamStartResponseDto,
@@ -533,6 +535,11 @@ export const api = {
         body: payload,
         token,
       }),
+
+    history: (token: string): Promise<ExamAttemptSummaryDto[]> => request('/exams/history', { token }),
+
+    debrief: (attemptId: string, token: string): Promise<ExamDebriefDto> =>
+      request(`/exams/attempts/${encodeURIComponent(attemptId)}/debrief`, { token }),
   },
 
   billing: {

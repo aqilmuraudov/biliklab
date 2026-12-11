@@ -238,3 +238,50 @@ export function notebookFallback(ocrText: string): {
     confidence: 'low' as const,
   };
 }
+
+export function buildExamDebriefPrompt(input: {
+  examTitle: string;
+  total: number;
+  correct: number;
+  wrong: number;
+  blank: number;
+  score: number;
+  durationMinutes: number;
+  topics: Array<{
+    id: string;
+    title: string;
+    total: number;
+    correct: number;
+    avgSeconds: number;
+    lostPoints: number;
+  }>;
+  slowest: Array<{ title: string; seconds: number; isCorrect: boolean }>;
+}): string {
+  return [
+    BASE_RULES,
+    '',
+    `Sınaq: ${input.examTitle}.`,
+    `Nəticə: ${input.total} sualdan ${input.correct} düzgün, ${input.wrong} səhv, ${input.blank} boş. Bal: ${input.score}/300. Vaxt: ${input.durationMinutes} dəqiqə.`,
+    'Mövzular (düzgün/cəmi, orta saniyə, itirilən bal):',
+    ...input.topics.map(
+      (topic) =>
+        `- ${topic.id} | ${topic.title}: ${topic.correct}/${topic.total} düzgün, ${topic.avgSeconds} saniyə orta, ${topic.lostPoints} bal itkisi`
+    ),
+    input.slowest.length > 0
+      ? `Ən uzun çəkilən suallar: ${input.slowest
+          .map((item) => `${item.title} (${item.seconds} saniyə, ${item.isCorrect ? 'düzgün' : 'səhv'})`)
+          .join('; ')}`
+      : '',
+    '',
+    'Vəzifə: şagirdə sınaq nəticəsini qısa və dürüst izah et, sonra ən faydalı növbəti addımı ver.',
+    'Yalnız verilən rəqəmlərdən istifadə et, heç nə uydurma. Şagirdi utandırma, səhvi addım kimi göstər.',
+    'headline mütləq konkret rəqəm saxlasın (məsələn "6 sualdan 4 düzgün" və ya "52/300 bal"). Təşəkkür, ümumi motivasiya və boş giriş cümlələri yazma.',
+    'pattern də konkret olsun: rəqəm, mövzu adı və ya vaxt fərqi göstərilsin.',
+    'Vaxt itkisi, boş buraxma və mövzu zəifliyi arasından ən güclü qanunauyğunluğu seç.',
+    'Cavabı YALNIZ JSON kimi qaytar:',
+    '{"headline":"bir cümləlik yekun","pattern":"konkret qanunauyğunluq","nextStepTopicId":"mövzu id","action":"növbəti addım, bir cümlə"}',
+    `nextStepTopicId yalnız bu siyahıdan ola bilər: ${input.topics.map((topic) => topic.id).join(', ')}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}

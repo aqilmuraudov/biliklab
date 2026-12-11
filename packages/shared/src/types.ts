@@ -497,7 +497,8 @@ export interface TodayOverviewDto {
   recommendations: TodayRecommendationDto[];
   week: DayActivityDto[];
   /** Proqnoz baldan birbaşa bugünkü məşqə aparan qısa yol. */
-  focus: TodayFocusDto | null;
+  focus: TodayFocusDto | null;  /** Proqnoz balı hansı mövzuların qaldırdığı — dürüst hesablama. */
+  scorePath: ScorePathDto | null;
 }
 
 export type ActivityRange = 'week' | 'month' | 'year';
@@ -533,6 +534,101 @@ export interface TodayFocusDto {
   estimatedMinutes: number;
   reason: string;
   gapPoints: number | null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Bala gedən yol — dürüst bal simulyasiyası (mövzu üzrə real qazanc)  */
+/* ------------------------------------------------------------------ */
+
+export interface ScorePathRowDto {
+  topicId: string;
+  topicTitleAz: string;
+  subjectId: SubjectId;
+  /** Hazırkı ustalıq faizi (0-100). */
+  masteryScore: number;
+  /** Bu mövzu tam bilinsə, ümumi proqnoz bala əlavə olunacaq bal. */
+  gainPoints: number;
+  estimatedMinutes: number;
+  lessonCompleted: boolean;
+}
+
+export interface ScorePathDto {
+  predictedScore: number | null;
+  targetScore: number;
+  gapPoints: number | null;
+  /** Ən çox bal gətirən mövzular (azalan sıra ilə). */
+  rows: ScorePathRowDto[];
+  /** Bütün `rows` tamamlanarsa proqnoz bal (yuxarı hədd deyil, cəm). */
+  potentialScore: number | null;
+  potentialGain: number | null;
+  /** Rəqəmin necə hesablandığını izah edən qısa cümlə. */
+  note: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* İmtahan debriefi — hər sınaqdan sonra Tusi təhlili                  */
+/* ------------------------------------------------------------------ */
+
+export interface ExamDebriefTopicDto {
+  topicId: string;
+  topicTitleAz: string;
+  subjectId: SubjectId;
+  total: number;
+  correct: number;
+  accuracyPct: number;
+  avgSeconds: number;
+  /** Bu mövzuda itirilən bal (sual çəkisi ilə). */
+  lostPoints: number;
+}
+
+export interface ExamDebriefQuestionDto {
+  questionId: string;
+  topicTitleAz: string;
+  seconds: number;
+  isCorrect: boolean;
+}
+
+export interface ExamDebriefInsightDto {
+  /** Bir cümləlik yekun: nə baş verdi. */
+  headline: string;
+  /** Tapılan konkret qanunauyğunluq (vaxt, mövzu, boş buraxma). */
+  pattern: string;
+  nextStepTopicId: string | null;
+  nextStepTitleAz: string | null;
+  nextStepSubjectId: SubjectId | null;
+  /** Növbəti addımın əmri: "Faiz mövzusunda 5 sual çalış". */
+  action: string;
+  source: 'ai' | 'rule';
+}
+
+export interface ExamDebriefDto {
+  attemptId: string;
+  examId: string;
+  examTitleAz: string;
+  completedAt: string | null;
+  dimScoreTotal: number;
+  subjectScores: Record<SubjectId, number>;
+  correctCount: number;
+  wrongCount: number;
+  blankCount: number;
+  durationSeconds: number;
+  avgSecondsPerQuestion: number;
+  topics: ExamDebriefTopicDto[];
+  slowest: ExamDebriefQuestionDto[];
+  insight: ExamDebriefInsightDto;
+  generatedAt: string;
+}
+
+export interface ExamAttemptSummaryDto {
+  attemptId: string;
+  examId: string;
+  examTitleAz: string;
+  completedAt: string | null;
+  dimScoreTotal: number;
+  correctCount: number;
+  wrongCount: number;
+  blankCount: number;
+  durationSeconds: number;
 }
 
 /* ------------------------------------------------------------------ */

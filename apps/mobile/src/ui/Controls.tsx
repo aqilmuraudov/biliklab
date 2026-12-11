@@ -178,6 +178,39 @@ export function SectionHeader({
   );
 }
 
+/* ---------- ProgressSegments: hər addım üçün bir seqment (dərs oxuyucusu) ---------- */
+export function ProgressSegments({
+  total,
+  index,
+  color,
+}: {
+  total: number;
+  /** Cari addımın indeksi (0-dan). Bitibsə total-1 ötür. */
+  index: number;
+  color?: string;
+}) {
+  const { p } = useTheme();
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: total, now: Math.min(total, index + 1) }}
+      style={{ flexDirection: 'row', gap: 5 }}
+    >
+      {Array.from({ length: Math.max(1, total) }).map((_, i) => (
+        <View
+          key={i}
+          style={{
+            flex: 1,
+            height: 8,
+            borderRadius: radius.pill,
+            backgroundColor: i <= index ? (color ?? p.accent) : p.hairline,
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
 /* ---------- ProgressLine: sadə tərəqqi xətti ---------- */
 export function ProgressLine({ value, color }: { value: number; color?: string }) {
   const { p } = useTheme();

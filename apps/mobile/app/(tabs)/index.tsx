@@ -481,6 +481,64 @@ export default function TodayScreen() {
             />
           </Card>
         ) : null}
+
+        {data.scorePath && data.scorePath.rows.length > 0 ? (
+          <View style={{ marginTop: space.lg }}>
+            <Card padding="lg" style={{ gap: space.sm }}>
+              <Txt variant="caption" tone="secondary">
+                BAL QAZANDIRAN MÖVZULAR
+              </Txt>
+              <Txt variant="footnote" tone="secondary">
+                {(() => {
+                  const shown = data.scorePath!.rows.slice(0, 3);
+                  const gain = shown.reduce((sum, row) => sum + row.gainPoints, 0);
+                  const predicted = data.scorePath!.predictedScore ?? 0;
+                  return `Bu ${shown.length} mövzunu tamamlasan, proqnoz balın ${Math.round(predicted)}-dən ${Math.round(
+                    predicted + gain
+                  )}-ə çıxır (+${gain.toFixed(1).replace('.', ',')} bal).`;
+                })()}
+              </Txt>
+
+              {data.scorePath.rows.slice(0, 3).map((row) => (
+                <Pressable
+                  key={row.topicId}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${row.topicTitleAz}, ${row.gainPoints} bal qazandırır`}
+                  onPress={() => {
+                    setPendingPracticeTopic({
+                      topicId: row.topicId,
+                      titleAz: row.topicTitleAz,
+                      subjectId: row.subjectId,
+                    });
+                    router.push(ROUTES.practice);
+                  }}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: space.sm,
+                    paddingVertical: space.xxs,
+                    opacity: pressed ? 0.7 : 1,
+                  })}
+                >
+                  <IconTile icon={SUBJECT_ICON[row.subjectId]} color={subjectColor(row.subjectId)} size={34} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Txt variant="footnote">{row.topicTitleAz}</Txt>
+                    <Txt variant="caption" tone="tertiary">
+                      {row.lessonCompleted ? 'Dərs bitib' : 'Dərs açılmayıb'}, ustalıq {row.masteryScore}%
+                    </Txt>
+                  </View>
+                  <Txt variant="callout" tone="positive" tabular>
+                    +{row.gainPoints.toFixed(1).replace('.', ',')}
+                  </Txt>
+                </Pressable>
+              ))}
+
+              <Txt variant="caption" tone="tertiary">
+                {data.scorePath.note}
+              </Txt>
+            </Card>
+          </View>
+        ) : null}
       </View>
     </Screen>
   );

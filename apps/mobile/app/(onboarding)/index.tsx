@@ -9,7 +9,17 @@ import { ApiError, api } from '../../src/lib/api';
 import type { RegisterApiInput } from '../../src/lib/api';
 import { useAppStore } from '../../src/store/useAppStore';
 import { useTheme } from '../../src/theme/ThemeProvider';
-import { Button, Card, IconTile, Screen, SegmentedControl, SkyHero, Txt, space } from '../../src/ui';
+import {
+  Button,
+  Card,
+  GoogleMark,
+  IconTile,
+  Screen,
+  SegmentedControl,
+  SkyHero,
+  Txt,
+  space,
+} from '../../src/ui';
 import { ChoiceCards } from '../../src/features/onboarding/ChoiceCards';
 import { TextField } from '../../src/features/forms/TextField';
 import { DailyGoalChips } from '../../src/features/onboarding/DailyGoalChips';
@@ -371,6 +381,7 @@ export function StudentOnboarding({ googleSetup = false }: { googleSetup?: boole
           <Button
             label="Google ilə davam et"
             variant="secondary"
+            icon={<GoogleMark size={20} />}
             onPress={() => void startGoogle()}
             loading={googleBusy}
           />
@@ -705,6 +716,7 @@ export function StudentOnboarding({ googleSetup = false }: { googleSetup?: boole
         <Button
           label="Google ilə davam et"
           variant="secondary"
+          icon={<GoogleMark size={20} />}
           onPress={() => void startGoogle()}
           loading={googleBusy}
         />

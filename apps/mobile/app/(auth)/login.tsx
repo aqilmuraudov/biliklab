@@ -7,7 +7,7 @@ import { ApiError, api } from '../../src/lib/api';
 import { ROUTES } from '../../src/lib/routes';
 import { useAppStore } from '../../src/store/useAppStore';
 import { useTheme } from '../../src/theme/ThemeProvider';
-import { Button, Card, IconButton, IconTile, Mascot, Txt, space } from '../../src/ui';
+import { Button, Card, GoogleMark, IconButton, IconTile, Mascot, Txt, space } from '../../src/ui';
 import { TextField } from '../../src/features/forms/TextField';
 
 /** Hesaba giriş: e-poçt, telefon və ya BL-XXXXX şagird kodu ilə. */
@@ -135,10 +135,7 @@ export default function LoginScreen() {
           <View style={{ alignItems: 'center', gap: space.xs }}>
             <Mascot mood="happy" size={80} />
             <Txt variant="title1" align="center" accessibilityRole="header">
-              Xoş qayıtdın
-            </Txt>
-            <Txt variant="footnote" tone="secondary" align="center">
-              E-poçt, telefon və ya şagird kodunla (BL-XXXXX) daxil ol.
+              Xoş gəldin
             </Txt>
           </View>
 
@@ -184,6 +181,7 @@ export default function LoginScreen() {
             <Button
               label="Google ilə daxil ol"
               variant="secondary"
+              icon={<GoogleMark size={20} />}
               onPress={() => void startGoogle()}
               loading={googleBusy}
             />

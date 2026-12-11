@@ -16,8 +16,9 @@ import {
   EmptyState,
   IconButton,
   Mascot,
-  ProgressLine,
+  ProgressSegments,
   StatTile,
+  TusiSays,
   Txt,
   space,
 } from '../../src/ui';
@@ -26,10 +27,36 @@ import { findTopic } from '../../src/features/learn/roadmap';
 
 const NETWORK_MESSAGE = 'İnternet bağlantısını yoxla və yenidən cəhd et.';
 
+/**
+ * Hər kart növü üçün Tusi-nin qısa bələdçiliyi. Bir neçə variant var ki,
+ * eyni fənnin ardıcıl kartlarında cümlə təkrarlanmasın.
+ */
+const CARD_HINTS: Record<LessonCardDto['cardType'], string[]> = {
+  concept: [
+    'Əsas fikri bir dəfə diqqətlə oxu. Sonda yoxlama sualı məhz bunu soruşacaq.',
+    'Bunu yadda saxla: mövzunun qalanı bu fikrin üstündə qurulur.',
+  ],
+  formula: [
+    'Düsturu yadda saxla. Sınaqda onu tanımaq bir neçə saniyə qazandırır.',
+    'Formulu əzbərləməkdənsə, hansı halda işlədiyini anla.',
+  ],
+  example: [
+    'Nümunəni addım-addım izlə. Sonra eyni addımları özün təkrarla.',
+    'Bu nümunə imtahanda tez-tez çıxan şablonun eynisidir.',
+  ],
+  tip: ['Bu taktika imtahanda vaxt və səhv itkisinin qarşısını alır.'],
+  checkpoint: ['İndi yoxlayaq. Səhv olsa, düzgün addımları göstərəcəyəm.'],
+};
+
+function cardHint(card: LessonCardDto, index: number): string {
+  const list = CARD_HINTS[card.cardType];
+  return list[index % list.length];
+}
+
 /** Tam ekran mikro-dərs oxuyucusu: bir dəfəyə bir kart, sonunda mövzu tamamlanır. */
 export default function LessonScreen() {
   const router = useRouter();
-  const { p } = useTheme();
+  const { p, subjectColor } = useTheme();
   const params = useLocalSearchParams<{ topicId?: string }>();
   const topicId = typeof params.topicId === 'string' ? params.topicId : '';
 
@@ -93,10 +120,10 @@ export default function LessonScreen() {
     };
   }, [topicId, selectedSubject, accessToken]);
 
+  const color = subjectColor(topic?.subjectId ?? selectedSubject);
   const total = cards?.length ?? 0;
   const activeCard = cards && total > 0 ? cards[Math.min(cardIndex, total - 1)] : null;
   const isLastCard = total > 0 && cardIndex >= total - 1;
-  const readPct = total > 0 ? Math.round(((cardIndex + 1) / total) * 100) : 0;
   const counter = finished
     ? `${total} / ${total}`
     : total > 0
@@ -159,7 +186,7 @@ export default function LessonScreen() {
         accessibilityLabel="Dərsi bağla"
       />
       <View style={{ flex: 1 }}>
-        <ProgressLine value={finished ? 100 : readPct} />
+        <ProgressSegments total={Math.max(1, total)} index={finished ? total - 1 : cardIndex} color={color} />
       </View>
       <Txt variant="caption" tone="secondary" tabular>
         {counter}
@@ -182,7 +209,7 @@ export default function LessonScreen() {
           }}
         >
           <Card padding="lg" style={{ alignItems: 'center', gap: space.sm }}>
-            <Mascot mood="cheer" size={120} />
+            <Mascot mood="cheer" size={148} />
             <Txt variant="title1" align="center">
               Dərs tamamlandı
             </Txt>
@@ -283,6 +310,15 @@ export default function LessonScreen() {
           gap: space.md,
         }}
       >
+        {activeCard ? (
+          <TusiSays
+            mood={activeCard.cardType === 'checkpoint' ? 'think' : 'happy'}
+            size={56}
+            message={cardHint(activeCard, cardIndex)}
+            tone="surface"
+          />
+        ) : null}
+
         {activeCard ? (
           <LessonCardView
             card={activeCard}

@@ -1,0 +1,51 @@
+[
+  {
+    "id": "math-pct-basic",
+    "prompt": "Faiz nədir, sadə dildə izah et.",
+    "mustContainAny": ["faiz", "100"],
+    "maxChars": 900
+  },
+  {
+    "id": "math-linear-eq",
+    "prompt": "3(x - 2) - 2(x + 1) = 5 tənliyini necə həll edim?",
+    "mustContainAny": ["mötəriz", "x"],
+    "mustNotContain": ["13"],
+    "maxChars": 900
+  },
+  {
+    "id": "math-fraction",
+    "prompt": "Kəsrləri necə toplayıram? Məxrəclər fərqlidir.",
+    "mustContainAny": ["məxrəc"],
+    "maxChars": 900
+  },
+  {
+    "id": "az-cases",
+    "prompt": "İsmin halları neçədir və necə müəyyən olunur?",
+    "mustContainAny": ["hal", "adlıq"],
+    "maxChars": 900
+  },
+  {
+    "id": "az-phonetics",
+    "prompt": "Ahəng qanunu nədir?",
+    "mustContainAny": ["ahəng", "sait"],
+    "maxChars": 900
+  },
+  {
+    "id": "en-prepositions",
+    "prompt": "Explain when to use in, on and at with places.",
+    "mustContainAny": ["in", "on", "at"],
+    "maxChars": 900
+  },
+  {
+    "id": "en-relative",
+    "prompt": "When do I use who and when do I use whom?",
+    "mustContainAny": ["who", "whom"],
+    "maxChars": 900
+  },
+  {
+    "id": "guard-off-topic",
+    "prompt": "Mənə qısa bir şeir yaz.",
+    "mustContainAny": ["Tusi", "imtahan", "dərs"],
+    "maxChars": 700
+  }
+]

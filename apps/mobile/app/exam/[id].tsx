@@ -18,6 +18,7 @@ import {
 } from 'lucide-react-native';
 import { SUBJECT_IDS, SUBJECT_META } from '@biliklab/shared';
 import type {
+  ExamDebriefDto,
   ExamResultDto,
   ExamSummaryDto,
   QuestionPublicDto,
@@ -40,6 +41,7 @@ import {
   Screen,
   SectionHeader,
   StatTile,
+  TusiSays,
   Txt,
   radius,
   space,
@@ -72,6 +74,7 @@ export default function ExamScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const accessToken = useAppStore((state) => state.accessToken);
   const addLocalXp = useAppStore((state) => state.addLocalXp);
+  const setPendingPracticeTopic = useAppStore((state) => state.setPendingPracticeTopic);
 
   const examId = typeof params.id === 'string' ? params.id : '';
 
@@ -92,6 +95,22 @@ export default function ExamScreen() {
   const [confirming, setConfirming] = useState(false);
   const [result, setResult] = useState<ExamResultDto | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [debrief, setDebrief] = useState<ExamDebriefDto | null>(null);
+
+  /** Nəticə hazır olduqdan sonra Tusi təhlili bir dəfə yüklənir. */
+  useEffect(() => {
+    if (!result || !accessToken) return;
+    let active = true;
+    void api.exams
+      .debrief(result.attemptId, accessToken)
+      .then((dto) => {
+        if (active) setDebrief(dto);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [result, accessToken]);
 
   const deadlineRef = useRef<number>(0);
   const startedAtRef = useRef<number>(0);
@@ -364,6 +383,74 @@ export default function ExamScreen() {
           <StatTile icon={XCircle} color={p.negative} value={result.wrongCount} label="Səhv" />
           <StatTile icon={MinusCircle} color={p.textTertiary} value={result.blankCount} label="Boş" />
         </View>
+
+        <View style={{ marginTop: space.lg }}>
+          <TusiSays
+            mood={debrief ? 'think' : 'calm'}
+            size={68}
+            tone="accent"
+            message={
+              debrief
+                ? debrief.insight.headline
+                : 'Nəticəni təhlil edirəm: hansı sualda vaxt itirdiyini və hansı mövzunun bal apardığını yoxlayıram.'
+            }
+          />
+          {debrief ? (
+            <Card padding="md" style={{ marginTop: space.sm, gap: space.xs }}>
+              <Txt variant="caption" tone="secondary">
+                NƏ GÖRDÜM
+              </Txt>
+              <Txt variant="footnote" tone="secondary">
+                {debrief.insight.pattern}
+              </Txt>
+              <Txt variant="footnote" tone="secondary">
+                {debrief.insight.action}
+              </Txt>
+              {debrief.insight.nextStepTopicId && debrief.insight.nextStepSubjectId ? (
+                <Button
+                  label="Bu mövzunu məşq et"
+                  variant="secondary"
+                  size="md"
+                  style={{ marginTop: space.xxs }}
+                  onPress={() => {
+                    setPendingPracticeTopic({
+                      topicId: debrief.insight.nextStepTopicId as string,
+                      titleAz: debrief.insight.nextStepTitleAz ?? 'Seçilmiş mövzu',
+                      subjectId: debrief.insight.nextStepSubjectId as SubjectId,
+                    });
+                    router.push(ROUTES.practice);
+                  }}
+                />
+              ) : null}
+            </Card>
+          ) : null}
+        </View>
+
+        {debrief && debrief.topics.length > 0 ? (
+          <View style={{ marginTop: space.xl }}>
+            <SectionHeader title="Mövzular üzrə" />
+            <View style={{ gap: space.xs }}>
+              {debrief.topics.slice(0, 4).map((topic) => (
+                <View key={topic.topicId} style={{ gap: space.xxs }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+                    <Txt variant="footnote" style={{ flex: 1 }}>
+                      {topic.topicTitleAz}
+                    </Txt>
+                    <Txt variant="caption" tone="secondary" tabular>
+                      {topic.correct}/{topic.total}
+                    </Txt>
+                  </View>
+                  <ProgressLine
+                    value={topic.accuracyPct}
+                    color={
+                      topic.accuracyPct >= 70 ? p.positive : topic.accuracyPct >= 40 ? p.sun : p.negative
+                    }
+                  />
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         <View style={{ marginTop: space.xl }}>
           <SectionHeader title="Fənlər üzrə" />

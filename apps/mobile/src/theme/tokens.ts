@@ -160,6 +160,23 @@ export function floatingShadow(p: Palette, isDark: boolean) {
   } as const;
 }
 
+/**
+ * Rəngi qaraldır (mənfi) və ya açır (müsbət) — 3D düymə kənarı, kölgə tonu üçün.
+ * `amount` -1..1 aralığında: -0.22 = 22% qara qarışıq.
+ */
+export function shade(hex: string, amount: number): string {
+  const h = hex.replace('#', '');
+  if (h.length !== 6) return hex;
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  const target = amount < 0 ? 0 : 255;
+  const k = Math.abs(amount);
+  const mix = (v: number) => Math.round(v + (target - v) * k);
+  const to = (v: number) => mix(v).toString(16).padStart(2, '0');
+  return `#${to(r)}${to(g)}${to(b)}`;
+}
+
 /** Hex rəngə şəffaflıq əlavə edir (#RRGGBB → rgba). İkon plitələri və yumşaq fonlar üçün. */
 export function withAlpha(hex: string, alpha: number): string {
   const h = hex.replace('#', '');

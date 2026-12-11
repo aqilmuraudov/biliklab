@@ -11,6 +11,8 @@ import {
   SUBJECT_IDS,
   SUBJECT_META,
   type SubjectId,
+  type ScorePathDto,
+  type ScorePathRowDto,
   type SubjectReadinessDto,
   type TodayFocusDto,
   type TodayOverviewDto,
@@ -197,6 +199,73 @@ dashboardRoutes.get('/today', requireAuth, async (c) => {
         }))
       ).totalScore
     : null;
+
+  /**
+   * Dürüst bal simulyasiyası: readiness formulası mövzu ustalığının fənn üzrə
+   * ortalamasıdır, ona görə bir mövzunun tam bilinməsi ümumi bala
+   * `(100 - cari töhfə) / mövzu sayı` qədər əlavə edir. Hər mövzu üçün bu rəqəm
+   * ayrıca hesablanır — şişirdilmiş "+14 bal" yoxdur.
+   */
+  const priorBySubject = new Map<SubjectId, number>();
+  for (const sid of SUBJECT_IDS) {
+    const profile = profileMap.get(sid);
+    const hasDiagnostic = Boolean(profile?.diagnosticCompleted && profile.diagnosticScorePct !== null);
+    priorBySubject.set(sid, hasDiagnostic ? (profile?.diagnosticScorePct ?? 0) : 0);
+  }
+
+  const scorePathRows: ScorePathRowDto[] =
+    predictedScore === null
+      ? []
+      : publishedTopics
+          .map((topic) => {
+            const sid = topic.subjectId as SubjectId;
+            const topicsTotal = (topicsBySubject.get(sid) ?? []).length;
+            if (topicsTotal === 0) return null;
+
+            const mastery = masteryByTopic.get(topic.id);
+            const started = Boolean(
+              mastery &&
+                (mastery.questionsAttempted > 0 ||
+                  mastery.lessonCompleted === 1 ||
+                  mastery.masteryScore > 0)
+            );
+            const current = started
+              ? Math.max(0, Math.min(100, mastery?.masteryScore ?? 0))
+              : (priorBySubject.get(sid) ?? 0);
+            const gain = Math.max(0, (100 - current) / topicsTotal);
+            if (gain < 0.5) return null;
+
+            return {
+              topicId: topic.id,
+              topicTitleAz: topic.titleAz,
+              subjectId: sid,
+              masteryScore: Math.round(current),
+              gainPoints: Number(gain.toFixed(1)),
+              estimatedMinutes: topic.estimatedMinutes,
+              lessonCompleted: mastery?.lessonCompleted === 1,
+            } satisfies ScorePathRowDto;
+          })
+          .filter((row): row is ScorePathRowDto => row !== null)
+          .sort((a, b) => b.gainPoints - a.gainPoints)
+          .slice(0, 6);
+
+  const potentialGain =
+    scorePathRows.length > 0
+      ? Number(scorePathRows.reduce((sum, row) => sum + row.gainPoints, 0).toFixed(1))
+      : null;
+  const scorePath: ScorePathDto | null =
+    predictedScore === null
+      ? null
+      : {
+          predictedScore,
+          targetScore: user.targetScore,
+          gapPoints: Math.max(0, Math.round(user.targetScore - predictedScore)),
+          rows: scorePathRows,
+          potentialScore:
+            potentialGain === null ? predictedScore : Math.min(300, Number((predictedScore + potentialGain).toFixed(1))),
+          potentialGain,
+          note: 'Hər mövzu fənn üzrə ortalamaya bərabər çəkidə düşür, ona görə bir mövzu bir neçə bal verir.',
+        };
 
   /**
    * "Hədəfə gedən ən qısa yol": proqnoz baldan birbaşa bugünkü məşqə aparan
@@ -459,6 +528,7 @@ dashboardRoutes.get('/today', requireAuth, async (c) => {
     recommendations: recommendations.slice(0, 3),
     week,
     focus,
+    scorePath,
   };
 
   return c.json(overview, 200);
