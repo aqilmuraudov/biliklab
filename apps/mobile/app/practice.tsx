@@ -12,6 +12,8 @@ import { AiTutorDrawer } from '../src/components/AiTutorDrawer';
 import { MistakeCoachSheet } from '../src/features/mistake/MistakeCoachSheet';
 import type { AiTutorQuestionContext } from '../src/components/AiTutorDrawer';
 import { ApiError, api } from '../src/lib/api';
+import { ROUTES } from '../src/lib/routes';
+import { parseMathVisual } from '@biliklab/shared';
 import { useAppStore } from '../src/store/useAppStore';
 import { useTheme } from '../src/theme/ThemeProvider';
 import {
@@ -96,9 +98,17 @@ export default function PracticeScreen() {
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const questionStartedAt = useRef<number>(Date.now());
+  /** Cavab yoxlananda izah panelinə — orada lövhə və Tusi düymələri var. */
+  const scrollRef = useRef<ScrollView>(null);
+  const revealFeedback = () => {
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350);
+  };
 
   const current = questions[index];
   const currentChecked = current ? checked[current.id] : undefined;
+  /** Riyaziyyat sualı tanınan şablona uyğundursa lövhədə göstərmək olar. */
+  const visualSpec =
+    current && current.subjectId === 'math' ? parseMathVisual(current.promptMarkdown) : null;
   const answeredCount = Object.keys(checked).length;
 
   const resetSession = useCallback(() => {
@@ -235,6 +245,7 @@ export default function PracticeScreen() {
           timeSpentSeconds,
         },
       }));
+      revealFeedback();
     } catch (error) {
       setCheckError(
         error instanceof ApiError ? error.message : 'Cavabı yoxlamaq alınmadı. Yenidən cəhd et.'
@@ -489,6 +500,7 @@ export default function PracticeScreen() {
         </View>
 
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={{
             paddingHorizontal: space.screen,
             paddingBottom: space.xxl,
@@ -536,6 +548,35 @@ export default function PracticeScreen() {
               correctAnswerText={currentChecked.isCorrect ? null : currentChecked.correctAnswerText}
               onRequestHint={() => setHintOpen(true)}
               onAskTusi={() => setMistakeOpen(true)}
+              onOpenBoard={
+                visualSpec
+                  ? () => {
+                      const target =
+                        visualSpec.kind === 'percent'
+                          ? {
+                              tab: 'faiz',
+                              total: visualSpec.total ?? undefined,
+                              percent: visualSpec.percent,
+                            }
+                          : visualSpec.kind === 'quadratic'
+                            ? {
+                                tab: 'qrafik',
+                                kind: 'quadratic',
+                                a: visualSpec.a,
+                                b: visualSpec.b,
+                                c: visualSpec.c,
+                              }
+                            : {
+                                tab: 'tenlik',
+                                a: visualSpec.a,
+                                b: visualSpec.b,
+                                c: visualSpec.c,
+                              };
+                      router.push(ROUTES.mathBoardWith(target));
+                    }
+                  : undefined
+              }
+              onMomentClose={revealFeedback}
             />
           ) : null}
         </ScrollView>

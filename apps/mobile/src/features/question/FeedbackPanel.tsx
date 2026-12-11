@@ -18,6 +18,10 @@ export interface FeedbackPanelProps {
   onRequestHint?: () => void;
   /** Səhv cavabda "səhvimi tap" diaqnostikasını açır. */
   onAskTusi?: () => void;
+  /** Riyaziyyat sualı canlı lövhədə göstərilə bilirsə. */
+  onOpenBoard?: () => void;
+  /** Səhv cavab anı bağlananda çağırılır (məşqdə həll yoluna sürüşmək üçün). */
+  onMomentClose?: () => void;
 }
 
 /** Cavab yoxlandıqdan sonra çıxan nəticə paneli — təzyiqsiz, izahatlı. */
@@ -28,6 +32,8 @@ export function FeedbackPanel({
   correctAnswerText,
   onRequestHint,
   onAskTusi,
+  onOpenBoard,
+  onMomentClose,
 }: FeedbackPanelProps) {
   const { p } = useTheme();
   // Səhv cavabda əvvəlcə iri, üzgün Tusi anı göstərilir; bağlananda həll yolu görünür.
@@ -38,7 +44,10 @@ export function FeedbackPanel({
       <WrongAnswerMoment
         visible={momentVisible}
         correctAnswerText={correctAnswerText}
-        onClose={() => setMomentVisible(false)}
+        onClose={() => {
+          setMomentVisible(false);
+          onMomentClose?.();
+        }}
       />
       <Card
         padding="lg"
@@ -123,6 +132,16 @@ export function FeedbackPanel({
             </Txt>
             <FormattedText text={distractorNote} variant="footnote" />
           </View>
+        ) : null}
+
+        {onOpenBoard ? (
+          <Button
+            label="Lövhədə bax"
+            variant="secondary"
+            size="md"
+            onPress={onOpenBoard}
+            style={{ marginTop: space.xxs }}
+          />
         ) : null}
 
         {onAskTusi && !isCorrect ? (

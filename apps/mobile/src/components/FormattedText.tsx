@@ -78,6 +78,9 @@ export function prettifyMath(input: string): string {
   // Unescape double-escaped backslashes first (e.g., \\frac, \\neq)
   text = text.replace(/\\\\/g, '\\');
 
+  // Markdown qaçışları: mətndəki \" və \' ekranda tərs xəttsiz görünməlidir.
+  text = text.replace(/\\(["'])/g, '$1');
+
   // Protect LaTeX commands starting with \n BEFORE converting literal \n line breaks
   text = text
     .replace(/\\neq\b/g, '≠')

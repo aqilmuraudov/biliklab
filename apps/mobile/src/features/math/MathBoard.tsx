@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, useWindowDimensions, View } from 'react-native';
 import Svg, { Line, Polygon } from 'react-native-svg';
-import { Minus, Plus, RotateCcw } from 'lucide-react-native';
+import { RotateCcw } from 'lucide-react-native';
 import { ChalkBoard, ChalkText, Txt, radius, space } from '../../ui';
 import { useTheme } from '../../theme/ThemeProvider';
 import { tapFeedback } from '../../lib/haptics';
+import { Stepper } from './Stepper';
 
 const RANGE = 10;
 
@@ -173,16 +174,16 @@ export function MultiplicationBoard() {
 /* Tənlik tərəzisi — x-i elə seç ki, iki tərəf bərabər olsun            */
 /* ------------------------------------------------------------------ */
 
-export function BalanceBoard() {
+export function BalanceBoard({ initial }: { initial?: { a: number; b: number; c: number } }) {
   const { p } = useTheme();
-  const [a, setA] = useState(3);
-  const [b, setB] = useState(2);
+  const [a, setA] = useState(Math.min(6, Math.max(1, initial?.a ?? 3)));
+  const [b, setB] = useState(Math.min(9, Math.max(-9, initial?.b ?? 2)));
   const [x, setX] = useState(2);
-  const [target, setTarget] = useState(17);
+  const [target, setTarget] = useState(Math.min(60, Math.max(0, initial?.c ?? 17)));
 
   const left = a * x + b;
   const balanced = left === target;
-  const lean = balanced ? 0 : left < target ? 6 : -6;
+  const lean = balanced ? 0 : left < target ? -6 : 6;
   const angle = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -217,7 +218,7 @@ export function BalanceBoard() {
       </View>
 
       <ChalkText variant="title2" align="center">
-        {a}x + {b} = {target}
+        {a}x {b >= 0 ? '+' : '−'} {Math.abs(b)} = {target}
       </ChalkText>
 
       <View style={{ height: 132 }}>
@@ -260,7 +261,11 @@ export function BalanceBoard() {
                 }}
               >
                 <ChalkText variant="caption" dim>
-                  {side === 'left' ? `${a}x + ${b}` : `${target}`}
+                  {side === 'left'
+                    ? b >= 0
+                      ? `${a}x + ${b}`
+                      : `${a}x − ${Math.abs(b)}`
+                    : `${target}`}
                 </ChalkText>
 
                 <View style={{ flexDirection: 'row', gap: 2, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -284,18 +289,24 @@ export function BalanceBoard() {
                             </Txt>
                           </View>
                         )),
-                        ...Array.from({ length: Math.min(b, 10) }).map((_, index) => (
-                          <View
-                            key={`u${index}`}
-                            style={{
-                              width: 6,
-                              height: 6,
-                              borderRadius: 1.5,
-                              backgroundColor: p.chalkDim,
-                              alignSelf: 'center',
-                            }}
-                          />
-                        )),
+                        ...(b >= 0
+                          ? Array.from({ length: Math.min(b, 10) }).map((_, index) => (
+                              <View
+                                key={`u${index}`}
+                                style={{
+                                  width: 6,
+                                  height: 6,
+                                  borderRadius: 1.5,
+                                  backgroundColor: p.chalkDim,
+                                  alignSelf: 'center',
+                                }}
+                              />
+                            ))
+                          : [
+                              <Txt key="negative" variant="caption" color={p.chalkDim}>
+                                − {Math.abs(b)}
+                              </Txt>,
+                            ]),
                       ]
                     : Array.from({ length: Math.min(target, 40) }).map((_, index) => (
                         <View
@@ -336,9 +347,9 @@ export function BalanceBoard() {
       </View>
 
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: space.md }}>
-        <Stepper label="əmsal" value={a} onChange={setA} min={2} max={5} small />
-        <Stepper label="sərbəst" value={b} onChange={setB} min={0} max={9} small />
-        <Stepper label="nəticə" value={target} onChange={setTarget} min={2} max={48} small />
+        <Stepper label="əmsal" value={a} onChange={setA} min={1} max={6} small />
+        <Stepper label="sərbəst" value={b} onChange={setB} min={-9} max={9} small />
+        <Stepper label="nəticə" value={target} onChange={setTarget} min={0} max={60} small />
       </View>
 
       <View style={{ alignItems: 'center', gap: 2 }}>
@@ -350,80 +361,10 @@ export function BalanceBoard() {
               : `Sol tərəf ağırdır: ${left} > ${target}`}
         </ChalkText>
         <ChalkText variant="caption" dim align="center">
-          {a} × {x} + {b} = {left}
+          {a} × {x} {b >= 0 ? '+' : '−'} {Math.abs(b)} = {left}
         </ChalkText>
       </View>
     </ChalkBoard>
-  );
-}
-
-function Stepper({
-  label,
-  value,
-  onChange,
-  min,
-  max,
-  step = 1,
-  small = false,
-}: {
-  label: string;
-  value: number;
-  onChange: (next: number) => void;
-  min: number;
-  max: number;
-  step?: number;
-  small?: boolean;
-}) {
-  const { p } = useTheme();
-  const size = small ? 26 : 32;
-
-  return (
-    <View style={{ alignItems: 'center', gap: 4 }}>
-      <ChalkText variant="caption" dim>
-        {label}
-      </ChalkText>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${label} azalt`}
-          disabled={value <= min}
-          onPress={() => onChange(Math.max(min, value - step))}
-          style={{
-            width: size,
-            height: size,
-            borderRadius: radius.pill,
-            borderWidth: 1,
-            borderColor: p.chalkDim,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: value <= min ? 0.35 : 1,
-          }}
-        >
-          <Minus size={small ? 12 : 15} color={p.chalk} />
-        </Pressable>
-        <Txt variant={small ? 'callout' : 'title2'} color={p.chalk} tabular>
-          {value}
-        </Txt>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${label} artır`}
-          disabled={value >= max}
-          onPress={() => onChange(Math.min(max, value + step))}
-          style={{
-            width: size,
-            height: size,
-            borderRadius: radius.pill,
-            borderWidth: 1,
-            borderColor: p.chalkDim,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: value >= max ? 0.35 : 1,
-          }}
-        >
-          <Plus size={small ? 12 : 15} color={p.chalk} />
-        </Pressable>
-      </View>
-    </View>
   );
 }
 
@@ -431,10 +372,11 @@ function Stepper({
 /* Faiz zolağı — məbləğin faizini gözlə gör                        */
 /* ------------------------------------------------------------------ */
 
-export function PercentBoard() {
+export function PercentBoard({ initial }: { initial?: { total: number | null; percent: number } }) {
   const { p } = useTheme();
-  const [total, setTotal] = useState(250);
-  const [percent, setPercent] = useState(20);
+  const lackedBase = initial !== undefined && initial.total == null;
+  const [total, setTotal] = useState(Math.min(1000, Math.max(50, initial?.total ?? 250)));
+  const [percent, setPercent] = useState(Math.min(95, Math.max(5, initial?.percent ?? 20)));
 
   const fill = useRef(new Animated.Value(percent / 100)).current;
 
@@ -453,7 +395,9 @@ export function PercentBoard() {
   return (
     <ChalkBoard title="FAİZ ZOLAĞI">
       <ChalkText variant="footnote" dim>
-        Zolağın nə qədərinin boyandığına bax
+        {lackedBase
+          ? 'Sualda baza göstərilməyib, məbləği özün seç'
+          : 'Zolağın nə qədərinin boyandığına bax'}
       </ChalkText>
 
       <ChalkText variant="title2" align="center">
@@ -470,16 +414,6 @@ export function PercentBoard() {
           flexDirection: 'row',
         }}
       >
-        {Array.from({ length: 10 }).map((_, index) => (
-          <View
-            key={index}
-            style={{
-              flex: 1,
-              borderRightWidth: index === 9 ? 0 : 1,
-              borderRightColor: p.chalkDim,
-            }}
-          />
-        ))}
         <Animated.View
           style={{
             position: 'absolute',
@@ -491,6 +425,16 @@ export function PercentBoard() {
             opacity: 0.85,
           }}
         />
+        {Array.from({ length: 10 }).map((_, index) => (
+          <View
+            key={index}
+            style={{
+              flex: 1,
+              borderRightWidth: index === 9 ? 0 : 1,
+              borderRightColor: p.chalkDim,
+            }}
+          />
+        ))}
       </View>
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

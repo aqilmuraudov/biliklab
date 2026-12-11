@@ -51,9 +51,9 @@ export function ChalkBoard({ children, title, style, padding = space.md }: Chalk
           preserveAspectRatio="none"
           style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}
         >
-          <Ellipse cx={58} cy={70} rx={52} ry={16} fill={p.chalk} opacity={0.035} />
-          <Ellipse cx={238} cy={150} rx={40} ry={26} fill={p.chalk} opacity={0.03} />
-          <Ellipse cx={140} cy={330} rx={70} ry={18} fill={p.chalk} opacity={0.025} />
+          <Ellipse cx={58} cy={70} rx={52} ry={16} fill={p.chalk} opacity={0.022} />
+          <Ellipse cx={238} cy={150} rx={40} ry={26} fill={p.chalk} opacity={0.02} />
+          <Ellipse cx={140} cy={330} rx={70} ry={18} fill={p.chalk} opacity={0.016} />
         </Svg>
 
         {title ? (

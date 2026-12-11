@@ -91,8 +91,8 @@ android {
         applicationId 'az.biliklab.app'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 16
-        versionName "1.11.1"
+        versionCode 17
+        versionName "1.11.2"
     }
     signingConfigs {
         debug {

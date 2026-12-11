@@ -8,6 +8,7 @@ import {
   updateTopicMasterySm2,
 } from '../src/dim-scoring.ts';
 import { AZ_PHONE_E164_REGEX, STUDENT_UID_REGEX } from '../src/constants.ts';
+import { parseMathVisual } from '../src/math-visual.ts';
 import { computeStudyBalanceZone, getStudyBalanceBounds } from '../src/activity.ts';
 
 registerHooks({
@@ -138,6 +139,76 @@ test('activityHistoryQuerySchema defaults to week and rejects invalid ranges', (
   assert.equal(activityHistoryQuerySchema.parse({ range: 'month' }).range, 'month');
   assert.equal(activityHistoryQuerySchema.parse({ range: 'year' }).range, 'year');
   assert.equal(activityHistoryQuerySchema.safeParse({ range: 'decade' }).success, false);
+});
+
+test('Math visual parser: percent with base from question text', () => {
+  const spec = parseMathVisual('250 manatlıq məhsula 20% endirim edildi. Yeni qiymət neçə manatdır?');
+  assert.deepEqual(spec, { kind: 'percent', total: 250, percent: 20 });
+});
+
+test('Math visual parser: percent without base keeps total null', () => {
+  const spec = parseMathVisual('Qiymət 20% artdı. Yeni qiymət necə dəyişdi?');
+  assert.deepEqual(spec, { kind: 'percent', total: null, percent: 20 });
+});
+
+test('Math visual parser: linear equation with coefficient and constant', () => {
+  assert.deepEqual(parseMathVisual('$3x + 2 = 17$ tənliyini həll edin.'), {
+    kind: 'linear',
+    a: 3,
+    b: 2,
+    c: 17,
+  });
+});
+
+test('Math visual parser: linear equation without constant', () => {
+  assert.deepEqual(parseMathVisual('2x = 8'), { kind: 'linear', a: 2, b: 0, c: 8 });
+});
+
+test('Math visual parser: negative coefficients and typographic minus', () => {
+  assert.deepEqual(parseMathVisual('−x + 4 = 1'), { kind: 'linear', a: -1, b: 4, c: 1 });
+  assert.deepEqual(parseMathVisual('3x − 5 = 10'), { kind: 'linear', a: 3, b: -5, c: 10 });
+});
+
+test('Math visual parser: quadratic expression with roots', () => {
+  assert.deepEqual(parseMathVisual('$x^2 - 5x + 6 = 0$ tənliyini həll edin.'), {
+    kind: 'quadratic',
+    a: 1,
+    b: -5,
+    c: 6,
+  });
+});
+
+test('Math visual parser: quadratic function with leading coefficient', () => {
+  assert.deepEqual(parseMathVisual('f(x) = 2x² + 3x − 1 funksiyasının təpə nöqtəsini tapın.'), {
+    kind: 'quadratic',
+    a: 2,
+    b: 3,
+    c: -1,
+  });
+  assert.deepEqual(parseMathVisual('y = x²'), { kind: 'quadratic', a: 1, b: 0, c: 0 });
+});
+
+test('Math visual parser: quadratic with non-zero right side is skipped', () => {
+  assert.equal(parseMathVisual('3x² = 12'), null);
+});
+
+test('Math visual parser: quadratic is not treated as linear', () => {
+  assert.equal(parseMathVisual('x^2 - 5x - 6 < 0'), null);
+});
+
+test('Math visual parser: symbolic coefficients are not graphed', () => {
+  assert.equal(parseMathVisual('x² + bx + 12 = 0 tənliyinin bir kökü 3-dür. b əmsalını tapın.'), null);
+  assert.equal(parseMathVisual('$2x^2 - 5x + k = 0$ tənliyinin köklərindən biri $3$ olarsa.'), null);
+});
+
+test('Math visual parser: log, trig and exponential equations are skipped', () => {
+  assert.equal(parseMathVisual('log₃(2x − 5) = 2 tənliyinin kökünü tapın.'), null);
+  assert.equal(parseMathVisual('2 · sin²x + 3 · cos x = 0 tənliyinin kökünü tapın.'), null);
+  assert.equal(parseMathVisual('4^x − 6 · 2^x + 8 = 0 tənliyinin köklərinin cəmini tapın.'), null);
+});
+
+test('Math visual parser: unrelated text returns null', () => {
+  assert.equal(parseMathVisual('Ahəng qanunu nədir?'), null);
 });
 
 console.log(`All ${passed} @biliklab/shared unit tests passed!`);
