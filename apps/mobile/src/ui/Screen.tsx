@@ -132,16 +132,19 @@ export function EmptyState({
   actionLabel,
   onAction,
   mood = 'calm',
+  showMascot = true,
 }: {
   title: string;
   body?: string;
   actionLabel?: string;
   onAction?: () => void;
   mood?: MascotMood;
+  /** Hero-da artıq Tusi varsa ikinci maskot göstərilməsin. */
+  showMascot?: boolean;
 }) {
   return (
     <View style={{ alignItems: 'center', paddingVertical: space.xxl, gap: space.sm }}>
-      <Mascot mood={mood} size={88} />
+      {showMascot ? <Mascot mood={mood} size={88} /> : null}
       <Txt variant="title3" align="center">
         {title}
       </Txt>

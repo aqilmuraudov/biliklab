@@ -20,6 +20,7 @@ export { PathNode, PathStartBadge } from './PathNode';
 export type { PathNodeState } from './PathNode';
 export { TusiSays } from './TusiSays';
 export { GoogleMark } from './GoogleMark';
+export { ChalkBoard, ChalkText } from './Chalk';
 export type { MascotMood } from './Mascot';
 export { Screen, EmptyState, TAB_BAR_CLEARANCE } from './Screen';
 export { Ring, HalfGauge, IconTile, StatTile, ActionCard, WeekBars } from './Graphics';

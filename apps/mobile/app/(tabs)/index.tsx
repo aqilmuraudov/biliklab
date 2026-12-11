@@ -180,6 +180,7 @@ export default function TodayScreen() {
           actionLabel="Daxil ol"
           onAction={() => router.push(ROUTES.login)}
           mood="happy"
+          showMascot={false}
         />
       </Screen>
     );

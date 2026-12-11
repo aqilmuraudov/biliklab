@@ -29,6 +29,7 @@ export const ROUTES = {
   tutor: route('/tutor'),
   notebook: route('/notebook'),
   speaking: route('/speaking'),
+  mathBoard: route('/math-board'),
   exam: (examId: string): AppHref => route(`/exam/${encodeURIComponent(examId)}`),
   lesson: (topicId: string): AppHref => route(`/lesson/${encodeURIComponent(topicId)}`),
 };

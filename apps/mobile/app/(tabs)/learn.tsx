@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { CircleCheck } from 'lucide-react-native';
+import { ChevronRight, CircleCheck, PenTool } from 'lucide-react-native';
 import { SUBJECT_IDS, SUBJECT_META } from '@biliklab/shared';
 import type { TopicSummary, UnitWithTopics } from '@biliklab/shared';
 import { ROUTES } from '../../src/lib/routes';
 import { useAppStore } from '../../src/store/useAppStore';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import {
+  Card,
   EmptyState,
   IconTile,
   ProgressLine,
@@ -167,6 +168,29 @@ export default function LearnScreen() {
               </Txt>
             </View>
           </TusiSays>
+
+          {selectedSubject === 'math' ? (
+            <Card
+              padding="md"
+              onPress={() => router.push(ROUTES.mathBoard)}
+              accessibilityLabel="Təbaşir lövhəsi"
+              style={{
+                marginTop: space.lg,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: space.sm,
+              }}
+            >
+              <IconTile icon={PenTool} color={color} size={40} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Txt variant="callout">Təbaşir lövhəsi</Txt>
+                <Txt variant="footnote" tone="secondary">
+                  Vurma cədvəli, tənlik tərəzisi və faiz zolağı canlı
+                </Txt>
+              </View>
+              <ChevronRight size={18} color={p.textTertiary} />
+            </Card>
+          ) : null}
 
           {units.map((unit, unitIndex) => (
             <UnitSection

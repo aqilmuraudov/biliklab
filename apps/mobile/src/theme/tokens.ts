@@ -44,6 +44,13 @@ const light = {
   skyBottom: '#FBFAF8',
   cloud: '#FFFFFF',
 
+  // Təbaşir lövhəsi (riyaziyyat aləti)
+  board: '#21332C',
+  boardEdge: '#6B4A2F',
+  chalk: '#F4F1E6',
+  chalkDim: '#9FB3A8',
+  chalkAccent: '#FFC531',
+
   // Naviqasiya
   // Maye şüşə: az rəngli, çox blur — altdakı məzmun görünür
   tabBar: 'rgba(255, 255, 255, 0.12)',
@@ -81,6 +88,12 @@ const dark: Record<keyof typeof light, string> = {
   skyTop: '#1E2A38',
   skyBottom: '#141311',
   cloud: '#2A3746',
+
+  board: '#16211D',
+  boardEdge: '#3A2E24',
+  chalk: '#EDEAE0',
+  chalkDim: '#6E8078',
+  chalkAccent: '#FFD166',
 
   tabBar: 'rgba(30, 29, 27, 0.08)',
   tabBarBorder: 'rgba(255, 255, 255, 0.14)',
