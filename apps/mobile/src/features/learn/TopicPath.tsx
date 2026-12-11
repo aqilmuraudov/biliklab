@@ -17,18 +17,6 @@ const STATE_LABEL: Record<PathNodeState, string> = {
   locked: 'kilidli',
 };
 
-/**
- * Yolda qısa ad göstərilir: mötərizədəki qeyd (məs. «Baza Körpüsü») düşür.
- * Tam ad, bölmə və növbəti addım toxunanda açılan paneldə göstərilir.
- */
-export function shortTopicTitle(title: string): string {
-  const cleaned = title
-    .replace(/\s*\([^)]*\)\s*/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return cleaned.length > 0 ? cleaned : title;
-}
-
 export interface TopicPathProps {
   rows: Array<{ topic: TopicSummary; status: TopicStatus; number: number }>;
   color: string;
@@ -43,9 +31,9 @@ export interface PathStepContext {
 }
 
 /**
- * Duolingo tipli tərəqqi yolu: növbə ilə sağa-sola sürüşən dairə düyünlər və
- * qısa mövzu adı. Bölmə məlumatı, tam ad və növbəti addım toxunanda açılan
- * paneldə (TopicSheet) göstərilir — yol ekranı yalnız istiqaməti saxlayır.
+ * Duolingo tipli tərəqqi yolu: yalnız növbə ilə sağa-sola sürüşən dairə düyünlər.
+ * Mövzu adı, bölmə, müddət və növbəti addım toxunanda açılan paneldə (TopicSheet)
+ * göstərilir — yol ekranı yalnız istiqaməti və tərəqqini saxlayır.
  */
 export function TopicPath({ rows, color, onSelect }: TopicPathProps) {
   const { p } = useTheme();
@@ -54,7 +42,6 @@ export function TopicPath({ rows, color, onSelect }: TopicPathProps) {
       {rows.map((row, index) => {
         const state = row.status.state;
         const nodeState: PathNodeState = state;
-        const labelTone = state === 'locked' ? 'tertiary' : state === 'done' ? 'secondary' : 'primary';
         const step: PathStepContext = {
           position: index + 1,
           total: rows.length,
@@ -66,8 +53,7 @@ export function TopicPath({ rows, color, onSelect }: TopicPathProps) {
             key={row.topic.id}
             style={{
               alignItems: 'center',
-              gap: space.xs,
-              marginTop: index === 0 ? 0 : space.lg,
+              marginTop: index === 0 ? space.sm : space.md,
               transform: [{ translateX: OFFSETS[index % OFFSETS.length] }],
             }}
           >
@@ -93,12 +79,6 @@ export function TopicPath({ rows, color, onSelect }: TopicPathProps) {
                 onSelect(row.topic, row.status, step);
               }}
             />
-
-            <View style={{ width: 232, alignItems: 'center' }}>
-              <Txt variant="caption" align="center" tone={labelTone}>
-                {shortTopicTitle(row.topic.titleAz)}
-              </Txt>
-            </View>
           </View>
         );
       })}

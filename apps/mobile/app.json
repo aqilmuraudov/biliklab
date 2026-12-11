@@ -3,7 +3,7 @@
     "name": "Tusi",
     "slug": "biliklab",
     "scheme": "biliklab",
-    "version": "1.11.4",
+    "version": "1.11.5",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "assetBundlePatterns": ["**/*"],

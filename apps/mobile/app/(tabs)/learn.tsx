@@ -256,21 +256,15 @@ function UnitSection({
 
   return (
     <View style={{ marginTop: space.xxl }}>
-      <View style={{ gap: 6 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-          <Txt variant="caption" color={color}>
-            BÖLMƏ {index + 1}
-          </Txt>
-          {complete ? <CircleCheck size={14} color={p.positive} /> : null}
-          <View style={{ flex: 1 }} />
-          <Txt variant="caption" tone="secondary" tabular>
-            {done}/{unit.topics.length}
-          </Txt>
-        </View>
-        <Txt variant="footnote" tone="secondary">
-          {unit.titleAz}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+        <Txt variant="caption" color={color}>
+          BÖLMƏ {index + 1}
         </Txt>
-        <ProgressLine value={unit.topics.length > 0 ? (done / unit.topics.length) * 100 : 0} color={color} />
+        <View style={{ flex: 1, height: 1, backgroundColor: p.hairline }} />
+        {complete ? <CircleCheck size={14} color={p.positive} /> : null}
+        <Txt variant="caption" tone="secondary" tabular>
+          {done}/{unit.topics.length}
+        </Txt>
       </View>
 
       <TopicPath
