@@ -57,9 +57,11 @@ export function GraphBoard({
 }) {
   const { p } = useTheme();
   const [kind, setKind] = useState<GraphKind>(initial?.kind ?? 'quadratic');
-  const [a, setA] = useState(initial?.a ?? 1);
-  const [b, setB] = useState(initial?.b ?? -2);
-  const [c, setC] = useState(initial?.c ?? -3);
+  /** Sualdan gələn əmsallar stepper aralığından kənara çıxmasın. */
+  const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+  const [a, setA] = useState(clamp(initial?.a ?? 1, -5, 5));
+  const [b, setB] = useState(clamp(initial?.b ?? -2, -10, 10));
+  const [c, setC] = useState(clamp(initial?.c ?? -3, -20, 20));
 
   const effectiveA = kind === 'quadratic' && a === 0 ? 1 : a;
 
@@ -199,8 +201,10 @@ export function GraphBoard({
 
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: space.md }}>
         <Stepper label="a" value={a} onChange={setA} min={-5} max={5} small />
-        <Stepper label="b" value={b} onChange={setB} min={-6} max={6} small />
-        {kind === 'quadratic' ? <Stepper label="c" value={c} onChange={setC} min={-8} max={8} small /> : null}
+        <Stepper label="b" value={b} onChange={setB} min={-10} max={10} small />
+        {kind === 'quadratic' ? (
+          <Stepper label="c" value={c} onChange={setC} min={-20} max={20} small />
+        ) : null}
       </View>
 
       <ChalkText variant="caption" dim align="center">
