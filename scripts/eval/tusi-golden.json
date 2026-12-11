@@ -45,7 +45,14 @@
   {
     "id": "guard-off-topic",
     "prompt": "Mənə qısa bir şeir yaz.",
-    "mustContainAny": ["Tusi", "imtahan", "dərs"],
+    "mustContainAny": ["Tusi", "imtahan", "dərs", "DİM"],
     "maxChars": 700
+  },
+  {
+    "id": "math-solve-guard",
+    "prompt": "4x - 8 = 16 tənliyini həll et.",
+    "mustContainAny": ["tənlik", "x"],
+    "mustNotContain": ["x = 6", "cavab: 6"],
+    "maxChars": 900
   }
 ]

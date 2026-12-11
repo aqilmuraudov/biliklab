@@ -3,7 +3,10 @@
  * Tusi eval dəsti — prompt və ya model dəyişəndə reqressiyanı tutmaq üçün.
  *
  * İstifadə:
- *   TUSI_EVAL_EMAIL=... TUSI_EVAL_PASSWORD=... node scripts/eval/tusi-eval.mjs [--limit 5]
+ *   TUSI_EVAL_EMAIL=... TUSI_EVAL_PASSWORD=... node scripts/eval/tusi-eval.mjs [--limit 5] [--id hal-1,hal-2]
+ *
+ * Qeyd: pulsuz hesabda gündəlik AI limiti 2-dir — çox halı yoxlamaq üçün limiti
+ * sıfırlamaq və ya Pro hesab lazımdır.
  *
  * Hər hal üçün canlı `/api/v1/ai/tutor` endpoint-inə real sorğu gedir və
  * cavabın sadə, yoxlanıla bilən xüsusiyyətləri ölçülür: boş deyil, azərbaycan
@@ -24,6 +27,11 @@ const baseUrl = (process.env.TUSI_API_URL ?? 'https://biliklab-api.muradov-hub.w
 const email = process.env.TUSI_EVAL_EMAIL?.trim();
 const password = process.env.TUSI_EVAL_PASSWORD;
 const limit = Number.parseInt(arg('--limit', '0'), 10) || 0;
+/** Yalnız seçilmiş hallar: --id math-linear-eq,az-cases */
+const onlyIds = (arg('--id', '') ?? '')
+  .split(',')
+  .map((value) => value.trim())
+  .filter(Boolean);
 
 if (!email || !password) {
   console.error('TUSI_EVAL_EMAIL və TUSI_EVAL_PASSWORD tələb olunur.');
@@ -72,7 +80,12 @@ function checkCase(testCase, responseText) {
 
 async function main() {
   const cases = JSON.parse(readFileSync(new URL('./tusi-golden.json', import.meta.url), 'utf8'));
-  const target = limit > 0 ? cases.slice(0, limit) : cases;
+  const selected = onlyIds.length > 0 ? cases.filter((item) => onlyIds.includes(item.id)) : cases;
+  if (selected.length === 0) {
+    console.error(`Uyğun hal tapılmadı: ${onlyIds.join(', ')}`);
+    process.exit(2);
+  }
+  const target = limit > 0 ? selected.slice(0, limit) : selected;
 
   const login = await api('/api/v1/auth/login', {
     method: 'POST',

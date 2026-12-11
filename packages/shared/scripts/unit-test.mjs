@@ -9,6 +9,7 @@ import {
 } from '../src/dim-scoring.ts';
 import { AZ_PHONE_E164_REGEX, STUDENT_UID_REGEX } from '../src/constants.ts';
 import { parseMathVisual } from '../src/math-visual.ts';
+import { looksLikeSolveRequest, redactFinalAnswer } from '../src/tusi-guard.ts';
 import { computeStudyBalanceZone, getStudyBalanceBounds } from '../src/activity.ts';
 
 registerHooks({
@@ -209,6 +210,59 @@ test('Math visual parser: log, trig and exponential equations are skipped', () =
 
 test('Math visual parser: unrelated text returns null', () => {
   assert.equal(parseMathVisual('Ahəng qanunu nədir?'), null);
+});
+
+test('Tusi guard: solve requests are detected', () => {
+  assert.equal(looksLikeSolveRequest('3(x - 2) - 2(x + 1) = 5 tənliyini necə həll edim?'), true);
+  assert.equal(looksLikeSolveRequest('2x + 7 = 21 tənliyinin kökünü tap'), true);
+  assert.equal(looksLikeSolveRequest('Faiz nədir, sadə dildə izah et.'), false);
+  assert.equal(looksLikeSolveRequest('Ahəng qanunu nədir?'), false);
+});
+
+test('Tusi guard: final answer and verification are redacted', () => {
+  const raw = 'Mötərizəni aç: 3x − 6 − 2x − 2 = 5, x − 8 = 5, x = 13. Yoxlama: 3(13 − 2) = 33.';
+  const guarded = redactFinalAnswer(raw);
+  assert.equal(guarded.includes('13'), false);
+  assert.equal(guarded.includes('x = ?'), true);
+  assert.equal(guarded.includes('Son addımı özün tamamla'), true);
+});
+
+test('Tusi guard: intermediate steps survive, only the last result is hidden', () => {
+  const guarded = redactFinalAnswer('x = 5 + 8, x = 13');
+  assert.equal(guarded.includes('x = 5 + 8'), true);
+  assert.equal(guarded.includes('x = ?'), true);
+  assert.equal(guarded.includes('13'), false);
+});
+
+test('Tusi guard: arithmetic continuation is not the final result', () => {
+  assert.equal(redactFinalAnswer('x = 5 + 8'), 'x = 5 + 8');
+});
+
+test('Tusi guard: subscript roots keep their label', () => {
+  const guarded = redactFinalAnswer('x₁ = 3, x₂ = 5');
+  assert.equal(guarded.includes('x₁ = 3'), true);
+  assert.equal(guarded.includes('x₂ = ?'), true);
+});
+
+test('Tusi guard: answer label is replaced', () => {
+  const guarded = redactFinalAnswer('Cavab: 13');
+  assert.equal(guarded.includes('13'), false);
+  assert.equal(guarded.includes('cavabı özün tap'), true);
+});
+
+test('Tusi guard: check question is not treated as arithmetic check', () => {
+  const raw = 'Bir yoxlama sualı: 2(x + 3) ifadəsini sadələşdir.';
+  assert.equal(redactFinalAnswer(raw), raw);
+});
+
+test('Tusi guard: clean hint text is untouched', () => {
+  const raw = '1-ci ipucu: hər iki tərəfi ortaq məxrəcə gətir, sonra kəsrləri topla.';
+  assert.equal(redactFinalAnswer(raw), raw);
+});
+
+test('Tusi guard: coefficients are not mistaken for the answer', () => {
+  const raw = '3x − 6 − 2x − 2 = 5 ifadəsini sadələşdir.';
+  assert.equal(redactFinalAnswer(raw), raw);
 });
 
 console.log(`All ${passed} @biliklab/shared unit tests passed!`);

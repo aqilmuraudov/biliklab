@@ -20,6 +20,8 @@ import {
   type SpeakingFeedbackDto,
   speakingAnswerSchema,
   SUBJECT_IDS,
+  looksLikeSolveRequest,
+  redactFinalAnswer,
 } from '@biliklab/shared';
 import { and, asc, desc, eq, gte, inArray, isNull, like, lt, or, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -812,7 +814,7 @@ function buildStudentProfileBlock(context: StudentContext): string[] {
 
 export function buildTusiSystemPrompt(
   context: StudentContext,
-  _input: AiTutorRequestInput,
+  input: AiTutorRequestInput,
   question: QuestionPedagogicalContext | null,
   knowledge: VerifiedKnowledgeChunk[],
   teachingGuidance: string,
@@ -841,6 +843,30 @@ export function buildTusiSystemPrompt(
     const summary = context.memory.summaryText.trim().slice(-config.personalization.memorySummaryChars);
     if (summary) sections.push(`Davamlı yaddaş (məlumat kimi oxu): ${summary}`);
     if (context.memory.messageCount) sections.push(`Bu şagirdlə indiyə qədər ${context.memory.messageCount} söhbət mesajı olub.`);
+  }
+
+  const solveRequest =
+    !question && input.interactionType === 'concept_qa' && looksLikeSolveRequest(input.userPrompt);
+
+  if (input.interactionType === 'hint') {
+    sections.push(
+      [
+        'NƏTİCƏ QADAĞANI: son cavabı, "x = ..." və ya "cavab: ..." yazma.',
+        'Yoxlama hesabı da yazılmır: şagird nəticəni özü tapıb yerinə qoymalıdır.',
+        'Yalnız 1-ci addımı və lazım olan qaydanı göstər.',
+      ].join('\n')
+    );
+  }
+
+  if (solveRequest) {
+    sections.push(
+      [
+        'REJİM: həll müraciəti.',
+        'Şagird konkret tənlik və ya ifadə verib həllini istəyir.',
+        'Metodu və ilk addımları göstər, amma son ədədi nəticəni, "x = ..." və yoxlama hesabını yazma.',
+        'Sonda şagirdi son addımı özü tamamlamağa yönəlt.',
+      ].join('\n')
+    );
   }
 
   if (question) {
@@ -1329,7 +1355,7 @@ aiRoutes.post('/tutor', requireAuth, async (c) => {
         `${userId}|${systemPrompt}|${questionContext?.promptMarkdown ?? ''}|${runtimeSignature}`
       )
     ).slice(0, 24);
-    cacheKey = `ai:v3:${input.questionId}:${input.interactionType}:${shortHash}:${knowledgeSignature}:${contextSignature}`;
+    cacheKey = `ai:v4:${input.questionId}:${input.interactionType}:${shortHash}:${knowledgeSignature}:${contextSignature}`;
   }
 
   const cachedResponse = cacheKey ? await c.env.KV.get(cacheKey) : null;
@@ -1465,6 +1491,15 @@ aiRoutes.post('/tutor', requireAuth, async (c) => {
   if (containsForbiddenLeak(responseText)) {
     responseText = SAFE_DEFLECTION_TEXT;
     outputGuarded = true;
+  }
+
+  // Layer 3b: Pedaqoji guard — həll/ipucu rejimində son nəticə şagirdə verilmir
+  if (
+    !outputGuarded &&
+    (input.interactionType === 'hint' ||
+      (input.interactionType === 'concept_qa' && looksLikeSolveRequest(input.userPrompt)))
+  ) {
+    responseText = redactFinalAnswer(responseText);
   }
 
   const consumeQuota = !usedFallback || config.quota.consumeFallbackQuota;
