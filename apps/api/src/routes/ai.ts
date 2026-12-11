@@ -5,7 +5,20 @@ import {
   type AiSuggestionsDto,
   type AiTutorRequestInput,
   aiTutorRequestSchema,
+  AI_DAILY_QUOTA,
   type AiTutorResponseDto,
+  type MistakeExplainDto,
+  mistakeExplainSchema,
+  type MistakeProbeDto,
+  mistakeProbeSchema,
+  type MistakeSummaryDto,
+  type MistakeTopicGroupDto,
+  type NotebookScanDto,
+  notebookScanSchema,
+  type NotebookStepDto,
+  type SpeakingCorrectionDto,
+  type SpeakingFeedbackDto,
+  speakingAnswerSchema,
   SUBJECT_IDS,
 } from '@biliklab/shared';
 import { and, asc, desc, eq, gte, inArray, isNull, like, lt, or, sql } from 'drizzle-orm';
@@ -15,6 +28,17 @@ import { getBakuDateString } from '../lib/activity';
 import { sha256Hex } from '../lib/crypto';
 import { AppError } from '../lib/errors';
 import { safeParseJson } from '../lib/evaluator';
+import {
+  buildMistakeExplanationPrompt,
+  buildMistakeProbePrompt,
+  buildNotebookAnalysisPrompt,
+  buildSpeakingFeedbackPrompt,
+  notebookFallback,
+  pickSpeakingScenario,
+  SPEAKING_SCENARIOS,
+  SUBJECT_LABELS,
+} from '../lib/tusi-coach';
+import { extractJsonObject, tusiChat, tusiOcr, tusiTranscribe } from '../lib/tusi-llm';
 import { createDb, type Database, hasActiveProSubscription } from '../lib/user-mapper';
 import { parseJsonBody } from '../lib/validation';
 import {
@@ -188,6 +212,7 @@ export async function getUserAiQuota(
       .select({
         textQueriesUsed: schema.userAiDailyQuota.textQueriesUsed,
         photoQueriesUsed: schema.userAiDailyQuota.photoQueriesUsed,
+        coachQueriesUsed: schema.userAiDailyQuota.coachQueriesUsed,
       })
       .from(schema.userAiDailyQuota)
       .where(
@@ -210,13 +235,16 @@ export async function getUserAiQuota(
       ? {
           text: runtimeConfig.quota.proTextDailyLimit,
           photo: runtimeConfig.quota.proPhotoDailyLimit,
+          coach: AI_DAILY_QUOTA.pro.coach,
         }
       : {
           text: runtimeConfig.quota.freeTextDailyLimit,
           photo: runtimeConfig.quota.freePhotoDailyLimit,
+          coach: AI_DAILY_QUOTA.free.coach,
         };
   const textUsed = quotaRow?.textQueriesUsed ?? 0;
   const photoUsed = quotaRow?.photoQueriesUsed ?? 0;
+  const coachUsed = quotaRow?.coachQueriesUsed ?? 0;
 
   return {
     plan,
@@ -225,6 +253,8 @@ export async function getUserAiQuota(
     textRemaining: Math.max(0, limits.text - textUsed),
     photoUsed,
     photoLimit: limits.photo,
+    coachUsed,
+    coachLimit: limits.coach,
   };
 }
 
@@ -1497,4 +1527,605 @@ aiRoutes.post('/tutor', requireAuth, async (c) => {
   };
 
   return c.json(response, 200);
+});
+
+/* ------------------------------------------------------------------ */
+/* Tusi köməkçi axınları: səhvimi tap, dəftər skanı, danışıq məşqi     */
+/* ------------------------------------------------------------------ */
+
+interface QuestionFlowRow {
+  id: string;
+  promptMarkdown: string;
+  solutionStepsJson: string;
+  distractorNotesJson: string | null;
+  topicId: string;
+  subjectId: string;
+  topicTitleAz: string;
+}
+
+async function loadQuestionFlowRow(
+  db: Database,
+  questionId: string
+): Promise<QuestionFlowRow | null> {
+  const row = await db
+    .select({
+      id: schema.questions.id,
+      promptMarkdown: schema.questions.promptMarkdown,
+      solutionStepsJson: schema.questions.solutionStepsJson,
+      distractorNotesJson: schema.questions.distractorNotesJson,
+      topicId: schema.questions.topicId,
+      subjectId: schema.questions.subjectId,
+      topicTitleAz: schema.topics.titleAz,
+    })
+    .from(schema.questions)
+    .innerJoin(schema.topics, eq(schema.questions.topicId, schema.topics.id))
+    .where(and(eq(schema.questions.id, questionId), eq(schema.questions.isPublished, 1)))
+    .get();
+
+  return row ?? null;
+}
+
+async function incrementDailyPhotoQuota(
+  db: Database,
+  userId: string,
+  quotaDate: string
+): Promise<void> {
+  await db
+    .insert(schema.userAiDailyQuota)
+    .values({ userId, quotaDate, textQueriesUsed: 0, photoQueriesUsed: 1 })
+    .onConflictDoUpdate({
+      target: [schema.userAiDailyQuota.userId, schema.userAiDailyQuota.quotaDate],
+      set: { photoQueriesUsed: sql`${schema.userAiDailyQuota.photoQueriesUsed} + 1` },
+    });
+}
+
+async function incrementDailyCoachQuota(
+  db: Database,
+  userId: string,
+  quotaDate: string
+): Promise<void> {
+  await db
+    .insert(schema.userAiDailyQuota)
+    .values({ userId, quotaDate, textQueriesUsed: 0, photoQueriesUsed: 0, coachQueriesUsed: 1 })
+    .onConflictDoUpdate({
+      target: [schema.userAiDailyQuota.userId, schema.userAiDailyQuota.quotaDate],
+      set: { coachQueriesUsed: sql`${schema.userAiDailyQuota.coachQueriesUsed} + 1` },
+    });
+}
+
+async function requireCoachQuota(
+  env: AppEnv['Bindings'],
+  db: Database,
+  userId: string
+): Promise<AiQuotaDto> {
+  const settings = await readTusiSettings(env.DB).catch(() => defaultTusiSettings);
+  const config = normalizeTusiConfig(settings.config);
+  const quota = await getUserAiQuota(db, userId, config);
+  if (quota.coachUsed >= quota.coachLimit) {
+    throw new AppError(
+      429,
+      'AI_QUOTA_EXCEEDED',
+      `Gündəlik Tusi köməkçisi limitin bitdi (${quota.coachLimit}). Sabah yenidən açılır.`
+    );
+  }
+  return quota;
+}
+
+async function requirePhotoQuota(
+  env: AppEnv['Bindings'],
+  db: Database,
+  userId: string
+): Promise<AiQuotaDto> {
+  const settings = await readTusiSettings(env.DB).catch(() => defaultTusiSettings);
+  const config = normalizeTusiConfig(settings.config);
+  const quota = await getUserAiQuota(db, userId, config);
+  if (quota.photoUsed >= quota.photoLimit) {
+    throw new AppError(
+      429,
+      'AI_QUOTA_EXCEEDED',
+      quota.plan === 'free'
+        ? 'Dəftər skanı Tusi Pro abunəliyi ilə açılır.'
+        : `Gündəlik şəkil limitin bitdi (${quota.photoLimit}). Sabah yenidən açılır.`
+    );
+  }
+  return quota;
+}
+
+aiRoutes.post('/mistakes/start', requireAuth, async (c) => {
+  const input = await parseJsonBody(c, mistakeProbeSchema);
+  const db = createDb(c.env.DB);
+  const userId = c.get('userId');
+  const quotaDate = getBakuDateString();
+
+  const quota = await requireCoachQuota(c.env, db, userId);
+
+  const row = await loadQuestionFlowRow(db, input.questionId);
+  if (!row) {
+    throw new AppError(404, 'QUESTION_NOT_FOUND', 'Sual tapılmadı');
+  }
+
+  const solutionSteps = safeParseJson<string[]>(row.solutionStepsJson, []);
+  const chosenAnswer = input.chosenAnswer?.trim() || null;
+
+  const prompt = buildMistakeProbePrompt({
+    promptMarkdown: row.promptMarkdown,
+    subjectLabel: SUBJECT_LABELS[row.subjectId as keyof typeof SUBJECT_LABELS] ?? row.subjectId,
+    topicTitleAz: row.topicTitleAz,
+    chosenAnswer,
+    solutionSteps,
+  });
+
+  const generated = await tusiChat(c.env, {
+    messages: [
+      { role: 'system', content: prompt },
+      { role: 'user', content: 'Sualı ver.' },
+    ],
+    temperature: 0.5,
+    maxTokens: 160,
+  });
+
+  const probe =
+    generated?.text.replace(/^["'«»]+|["'«»]+$/g, '').trim() ||
+    (solutionSteps[0]
+      ? `Gəl birlikdə yoxlayaq: "${solutionSteps[0]}" addımına necə gəldin?`
+      : 'Bu sualda ilk olaraq nəyi tapmaq lazım olduğunu necə müəyyən etdin?');
+
+  const id = crypto.randomUUID();
+  await Promise.all([
+    db.insert(schema.mistakeDiagnoses).values({
+      id,
+      userId,
+      questionId: row.id,
+      topicId: row.topicId,
+      subjectId: row.subjectId,
+      chosenAnswer,
+      probeText: probe,
+      status: 'probe',
+    }),
+    incrementDailyCoachQuota(db, userId, quotaDate),
+    db.insert(schema.aiInteractions).values({
+      id: crypto.randomUUID(),
+      userId,
+      questionId: row.id,
+      interactionType: 'explain_mistake',
+      userPrompt: chosenAnswer ? `səhv cavab: ${chosenAnswer}`.slice(0, 500) : 'səhv cavab',
+      aiResponse: probe,
+      modelUsed: generated?.model ?? 'deterministic-fallback',
+      inputTokens: generated?.inputTokens ?? 0,
+      outputTokens: generated?.outputTokens ?? 0,
+      wasCached: 0,
+    }),
+  ]);
+
+  const payload: MistakeProbeDto = {
+    id,
+    probe,
+    topicTitleAz: row.topicTitleAz,
+  };
+  return c.json({ ...payload, quota: { ...quota, coachUsed: quota.coachUsed + 1 } }, 200);
+});
+
+aiRoutes.post('/mistakes/:id/explain', requireAuth, async (c) => {
+  const input = await parseJsonBody(c, mistakeExplainSchema);
+  const db = createDb(c.env.DB);
+  const userId = c.get('userId');
+  const id = c.req.param('id');
+  const quotaDate = getBakuDateString();
+
+  const quota = await requireCoachQuota(c.env, db, userId);
+
+  const record = await db
+    .select()
+    .from(schema.mistakeDiagnoses)
+    .where(and(eq(schema.mistakeDiagnoses.id, id), eq(schema.mistakeDiagnoses.userId, userId)))
+    .get();
+
+  if (!record) {
+    throw new AppError(404, 'MISTAKE_NOT_FOUND', 'Bu səhv qeydi tapılmadı');
+  }
+
+  const row = await loadQuestionFlowRow(db, record.questionId);
+  if (!row) {
+    throw new AppError(404, 'QUESTION_NOT_FOUND', 'Sual tapılmadı');
+  }
+
+  const solutionSteps = safeParseJson<string[]>(row.solutionStepsJson, []);
+  const distractorNotes = safeParseJson<Record<string, string> | null>(
+    row.distractorNotesJson,
+    null
+  );
+  const distractorNote =
+    record.chosenAnswer && distractorNotes ? distractorNotes[record.chosenAnswer] ?? null : null;
+
+  const prompt = buildMistakeExplanationPrompt({
+    promptMarkdown: row.promptMarkdown,
+    subjectLabel: SUBJECT_LABELS[row.subjectId as keyof typeof SUBJECT_LABELS] ?? row.subjectId,
+    chosenAnswer: record.chosenAnswer,
+    studentReply: input.reply,
+    solutionSteps,
+    distractorNote,
+  });
+
+  const generated = await tusiChat(c.env, {
+    messages: [
+      { role: 'system', content: prompt },
+      { role: 'user', content: 'JSON cavabı ver.' },
+    ],
+    temperature: 0.3,
+    maxTokens: 500,
+    json: true,
+  });
+
+  const parsed = extractJsonObject<{ stuckPoint?: string; steps?: string[] }>(generated?.text);
+  const steps = (parsed?.steps ?? [])
+    .filter((step): step is string => typeof step === 'string' && step.trim().length > 0)
+    .map((step) => step.trim())
+    .slice(0, 5);
+  const stuckPoint =
+    (typeof parsed?.stuckPoint === 'string' ? parsed.stuckPoint.trim() : '') ||
+    distractorNote ||
+    'Cavabın düzgün istiqamətdə başlayıb, amma yoxlama addımı çatışmır.';
+
+  const finalSteps = steps.length > 0 ? steps : solutionSteps.slice(0, 4);
+
+  await Promise.all([
+    db
+      .update(schema.mistakeDiagnoses)
+      .set({
+        studentReply: input.reply,
+        stuckPoint,
+        explanationText: JSON.stringify(finalSteps),
+        status: 'explained',
+      })
+      .where(eq(schema.mistakeDiagnoses.id, id)),
+    incrementDailyCoachQuota(db, userId, quotaDate),
+    db.insert(schema.aiInteractions).values({
+      id: crypto.randomUUID(),
+      userId,
+      questionId: record.questionId,
+      interactionType: 'explain_mistake',
+      userPrompt: input.reply.slice(0, 500),
+      aiResponse: `${stuckPoint}\n${finalSteps.join('\n')}`.slice(0, 2000),
+      modelUsed: generated?.model ?? 'deterministic-fallback',
+      inputTokens: generated?.inputTokens ?? 0,
+      outputTokens: generated?.outputTokens ?? 0,
+      wasCached: 0,
+    }),
+  ]);
+
+  const payload: MistakeExplainDto = {
+    id,
+    stuckPoint,
+    steps: finalSteps,
+    retryTopicId: row.topicId,
+    retryTopicTitleAz: row.topicTitleAz,
+    retrySubjectId: row.subjectId as MistakeExplainDto['retrySubjectId'],
+  };
+
+  return c.json({ ...payload, quota: { ...quota, coachUsed: quota.coachUsed + 1 } }, 200);
+});
+
+aiRoutes.get('/mistakes', requireAuth, async (c) => {
+  const db = createDb(c.env.DB);
+  const userId = c.get('userId');
+  const weekAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+
+  const [openRows, resolvedThisWeekRow, resolvedTotalRow] = await Promise.all([
+    db
+      .select({
+        topicId: schema.mistakeDiagnoses.topicId,
+        subjectId: schema.mistakeDiagnoses.subjectId,
+        titleAz: schema.topics.titleAz,
+        count: sql<number>`count(*)`,
+      })
+      .from(schema.mistakeDiagnoses)
+      .innerJoin(schema.topics, eq(schema.mistakeDiagnoses.topicId, schema.topics.id))
+      .where(
+        and(
+          eq(schema.mistakeDiagnoses.userId, userId),
+          inArray(schema.mistakeDiagnoses.status, ['probe', 'explained'])
+        )
+      )
+      .groupBy(
+        schema.mistakeDiagnoses.topicId,
+        schema.mistakeDiagnoses.subjectId,
+        schema.topics.titleAz
+      )
+      .all(),
+    db
+      .select({ count: sql<number>`count(*)` })
+      .from(schema.mistakeDiagnoses)
+      .where(
+        and(
+          eq(schema.mistakeDiagnoses.userId, userId),
+          eq(schema.mistakeDiagnoses.status, 'resolved'),
+          gte(schema.mistakeDiagnoses.resolvedAt, weekAgoIso)
+        )
+      )
+      .get(),
+    db
+      .select({ count: sql<number>`count(*)` })
+      .from(schema.mistakeDiagnoses)
+      .where(
+        and(
+          eq(schema.mistakeDiagnoses.userId, userId),
+          eq(schema.mistakeDiagnoses.status, 'resolved')
+        )
+      )
+      .get(),
+  ]);
+
+  const payload: MistakeSummaryDto = {
+    open: openRows.map((row) => ({
+      topicId: row.topicId,
+      topicTitleAz: row.titleAz,
+      subjectId: row.subjectId as MistakeTopicGroupDto['subjectId'],
+      count: Number(row.count ?? 0),
+    })),
+    openTotal: openRows.reduce((sum, row) => sum + Number(row.count ?? 0), 0),
+    resolvedThisWeek: Number(resolvedThisWeekRow?.count ?? 0),
+    resolvedTotal: Number(resolvedTotalRow?.count ?? 0),
+  };
+
+  return c.json(payload, 200);
+});
+
+aiRoutes.post('/notebook/scan', requireAuth, async (c) => {
+  const input = await parseJsonBody(c, notebookScanSchema);
+  const db = createDb(c.env.DB);
+  const userId = c.get('userId');
+  const quotaDate = getBakuDateString();
+
+  await requirePhotoQuota(c.env, db, userId);
+
+  const ocrText = await tusiOcr(c.env, input.imageBase64, input.mimeType);
+  if (!ocrText) {
+    throw new AppError(
+      503,
+      'OCR_UNAVAILABLE',
+      'Şəkli oxuya bilmədik. İşıqlı yerdə, səhifəni tam çərçivəyə salaraq bir də çək.'
+    );
+  }
+
+  const questionRow = input.questionId ? await loadQuestionFlowRow(db, input.questionId) : null;
+  const solutionSteps = questionRow
+    ? safeParseJson<string[]>(questionRow.solutionStepsJson, [])
+    : [];
+
+  const prompt = buildNotebookAnalysisPrompt({
+    ocrText,
+    promptMarkdown: questionRow?.promptMarkdown ?? null,
+    solutionSteps,
+    subjectLabel: questionRow
+      ? SUBJECT_LABELS[questionRow.subjectId as keyof typeof SUBJECT_LABELS] ?? questionRow.subjectId
+      : null,
+  });
+
+  const generated = await tusiChat(c.env, {
+    messages: [
+      { role: 'system', content: prompt },
+      { role: 'user', content: 'Şəkildəki addımları yoxla və JSON qaytar.' },
+    ],
+    temperature: 0.2,
+    maxTokens: 900,
+    json: true,
+  });
+
+  interface RawNotebook {
+    steps?: Array<{ index?: number; text?: string; status?: string; note?: string | null }>;
+    firstErrorIndex?: number | null;
+    guidance?: string;
+    confidence?: string;
+  }
+
+  const parsed = extractJsonObject<RawNotebook>(generated?.text);
+  const fallback = notebookFallback(ocrText);
+
+  const steps: NotebookStepDto[] = (parsed?.steps ?? [])
+    .filter((step) => typeof step?.text === 'string' && step.text.trim().length > 0)
+    .slice(0, 12)
+    .map((step, index) => ({
+      index: index + 1,
+      text: String(step.text).trim(),
+      status:
+        step.status === 'first_error' || step.status === 'unclear'
+          ? (step.status as NotebookStepDto['status'])
+          : ('ok' as const),
+      note: typeof step.note === 'string' && step.note.trim() ? step.note.trim() : null,
+    }));
+
+  let firstErrorIndex =
+    typeof parsed?.firstErrorIndex === 'number' &&
+    parsed.firstErrorIndex >= 1 &&
+    parsed.firstErrorIndex <= steps.length
+      ? Math.round(parsed.firstErrorIndex)
+      : null;
+
+  if (steps.length > 0) {
+    const flagged = steps.find((step) => step.status === 'first_error');
+    if (flagged) {
+      firstErrorIndex = flagged.index;
+    } else if (firstErrorIndex) {
+      steps[firstErrorIndex - 1].status = 'first_error';
+    } else {
+      firstErrorIndex = null;
+    }
+  }
+
+  const guidance =
+    (typeof parsed?.guidance === 'string' ? parsed.guidance.trim() : '') || fallback.guidance;
+  const confidence: NotebookScanDto['confidence'] =
+    parsed?.confidence === 'high' && steps.length > 0 ? 'high' : 'low';
+
+  await Promise.all([
+    incrementDailyPhotoQuota(db, userId, quotaDate),
+    db.insert(schema.aiInteractions).values({
+      id: crypto.randomUUID(),
+      userId,
+      questionId: questionRow?.id ?? null,
+      interactionType: 'photo_solve',
+      userPrompt: 'dəftər skanı',
+      aiResponse: `${guidance}\n${steps
+        .map((step) => `${step.index}. ${step.text}`)
+        .join('\n')}`.slice(0, 2000),
+      modelUsed: generated?.model ?? 'ocr-only',
+      inputTokens: generated?.inputTokens ?? 0,
+      outputTokens: generated?.outputTokens ?? 0,
+      wasCached: 0,
+    }),
+  ]);
+
+  const payload: NotebookScanDto = {
+    steps: steps.length > 0 ? steps : fallback.steps,
+    firstErrorIndex,
+    guidance,
+    ocrText,
+    confidence,
+  };
+
+  return c.json(payload, 200);
+});
+
+aiRoutes.get('/speaking/scenario', requireAuth, async (c) => {
+  const db = createDb(c.env.DB);
+  const userId = c.get('userId');
+  const offsetRaw = Number.parseInt(c.req.query('offset') ?? '0', 10);
+  const offset = Number.isFinite(offsetRaw) && offsetRaw > 0 ? offsetRaw : 0;
+  const user = await db
+    .select({ grade: schema.users.grade })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId))
+    .get();
+
+  const scenario = pickSpeakingScenario(getBakuDateString(), user?.grade ?? 9, offset);
+  return c.json(scenario, 200);
+});
+
+aiRoutes.post('/speaking/answer', requireAuth, async (c) => {
+  const input = await parseJsonBody(c, speakingAnswerSchema);
+  const db = createDb(c.env.DB);
+  const userId = c.get('userId');
+  const quotaDate = getBakuDateString();
+
+  const quota = await requireCoachQuota(c.env, db, userId);
+
+  const scenario = SPEAKING_SCENARIOS.find((item) => item.id === input.scenarioId);
+  if (!scenario) {
+    throw new AppError(404, 'SCENARIO_NOT_FOUND', 'Danışıq mövzusu tapılmadı');
+  }
+
+  let transcript = input.transcript?.trim() ?? '';
+  if (input.audioBase64) {
+    const transcribed = await tusiTranscribe(
+      c.env,
+      input.audioBase64,
+      input.mimeType || 'audio/m4a'
+    );
+    if (!transcribed) {
+      throw new AppError(
+        400,
+        'TRANSCRIPTION_FAILED',
+        'Səsi mətnə çevirə bilmədik. Səsi aydın danış və bir də yoxla.'
+      );
+    }
+    transcript = transcribed;
+  }
+
+  if (transcript.split(/\s+/).filter(Boolean).length < 3) {
+    throw new AppError(
+      400,
+      'TRANSCRIPTION_TOO_SHORT',
+      'Çox qısa alındı. Bir neçə tam cümlə danış və yenidən yoxla.'
+    );
+  }
+
+  const user = await db
+    .select({ grade: schema.users.grade })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId))
+    .get();
+
+  const generated = await tusiChat(c.env, {
+    messages: [
+      {
+        role: 'system',
+        content: buildSpeakingFeedbackPrompt({
+          transcript,
+          scenario,
+          grade: user?.grade ?? 9,
+        }),
+      },
+      { role: 'user', content: 'JSON cavabı ver.' },
+    ],
+    temperature: 0.3,
+    maxTokens: 700,
+    json: true,
+  });
+
+  interface RawSpeaking {
+    corrections?: Array<{ before?: string; after?: string; noteAz?: string }>;
+    modelAnswer?: string;
+    praiseAz?: string;
+  }
+
+  const parsed = extractJsonObject<RawSpeaking>(generated?.text);
+  const rawCorrections: SpeakingCorrectionDto[] = (parsed?.corrections ?? [])
+    .filter(
+      (item) =>
+        typeof item?.before === 'string' &&
+        typeof item?.after === 'string' &&
+        item.before.trim().length > 0 &&
+        item.after.trim().length > 0
+    )
+    .slice(0, 3)
+    .map((item) => ({
+      before: String(item.before).trim(),
+      after: String(item.after).trim(),
+      noteAz: typeof item.noteAz === 'string' ? item.noteAz.trim() : '',
+    }));
+
+  // Model bəzən eyni səhvi 2-3 dəfə müxtəlif uzunluqda qaytarır: ən qısa,
+  // fokuslanmış variantı saxlayırıq ki, şagird bir addımı düzəltsin.
+  const corrections: SpeakingCorrectionDto[] = [];
+  for (const item of [...rawCorrections].sort((a, b) => a.before.length - b.before.length)) {
+    const lower = item.before.toLowerCase();
+    const overlaps = corrections.some((kept) => {
+      const keptLower = kept.before.toLowerCase();
+      return keptLower.includes(lower) || lower.includes(keptLower);
+    });
+    if (!overlaps) corrections.push(item);
+  }
+
+  const payload: SpeakingFeedbackDto = {
+    transcript,
+    corrections,
+    modelAnswer: typeof parsed?.modelAnswer === 'string' ? parsed.modelAnswer.trim() : '',
+    praiseAz:
+      (typeof parsed?.praiseAz === 'string' ? parsed.praiseAz.trim() : '') ||
+      (corrections.length === 0
+        ? 'Cümlələrin anlaşılan idi. Bir də danışanda daha rahat olacaq.'
+        : 'Yaxşı cəhd. Aşağıdakı düzəlişləri təkrar de.'),
+    words: transcript.split(/\s+/).filter(Boolean).length,
+  };
+
+  await Promise.all([
+    incrementDailyCoachQuota(db, userId, quotaDate),
+    db.insert(schema.aiInteractions).values({
+      id: crypto.randomUUID(),
+      userId,
+      questionId: null,
+      interactionType: 'concept_qa',
+      userPrompt: transcript.slice(0, 500),
+      aiResponse:
+        corrections.length > 0
+          ? corrections.map((item) => `${item.before} -> ${item.after}`).join('; ')
+          : payload.praiseAz,
+      modelUsed: generated?.model ?? 'deterministic-fallback',
+      inputTokens: generated?.inputTokens ?? 0,
+      outputTokens: generated?.outputTokens ?? 0,
+      wasCached: 0,
+    }),
+  ]);
+
+  return c.json({ ...payload, quota: { ...quota, coachUsed: quota.coachUsed + 1 } }, 200);
 });

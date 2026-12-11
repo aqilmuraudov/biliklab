@@ -11,6 +11,8 @@ import {
   Compass,
   Flame,
   MessageCircle,
+  Mic,
+  NotebookPen,
   RotateCcw,
   Sparkles,
   Target,
@@ -25,6 +27,7 @@ import { useTheme } from '../../src/theme/ThemeProvider';
 import {
   ActionCard,
   Avatar,
+  Button,
   Card,
   EmptyState,
   HalfGauge,
@@ -321,6 +324,27 @@ export default function TodayScreen() {
         </View>
       ) : null}
 
+      {/* Alətlər — dəftər skanı və danışıq məşqi */}
+      <View style={{ marginTop: space.xxl }}>
+        <SectionHeader title="Alətlər" />
+        <View style={{ gap: space.xs }}>
+          <ActionCard
+            icon={NotebookPen}
+            color={p.accent}
+            title="Dəftərini çək"
+            meta="Əlyazmanı şəklə çək, Tusi ilk səhvi göstərsin."
+            onPress={() => router.push(ROUTES.notebook)}
+          />
+          <ActionCard
+            icon={Mic}
+            color={p.positive}
+            title="60 saniyə danış"
+            meta="İngilis dilində danış, Tusi bir düzəliş etsin."
+            onPress={() => router.push(ROUTES.speaking)}
+          />
+        </View>
+      </View>
+
       {/* Fənlər — halqa qrafikləri */}
       <View style={{ marginTop: space.xxl }}>
         <SectionHeader title="Fənlər" />
@@ -425,6 +449,38 @@ export default function TodayScreen() {
             </View>
           </Card>
         )}
+
+        {data.focus ? (
+          <Card padding="lg" style={{ marginTop: space.xs, gap: space.xs }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+              <Txt variant="caption" tone="secondary" style={{ flex: 1 }}>
+                HƏDƏFƏ GEDƏN YOL
+              </Txt>
+              {data.focus.gapPoints !== null ? (
+                <Txt variant="caption" tone="accent" tabular>
+                  {data.focus.gapPoints} bal qalıb
+                </Txt>
+              ) : null}
+            </View>
+            <Txt variant="title3">{data.focus.topicTitleAz}</Txt>
+            <Txt variant="footnote" tone="secondary">
+              {data.focus.reason}
+            </Txt>
+            <Button
+              label={`${data.focus.questionCount} sual, ${data.focus.estimatedMinutes} dəqiqə`}
+              icon={<Target size={18} color={p.textOnAccent} />}
+              onPress={() => {
+                setPendingPracticeTopic({
+                  topicId: data.focus!.topicId,
+                  titleAz: data.focus!.topicTitleAz,
+                  subjectId: data.focus!.subjectId,
+                });
+                router.push(ROUTES.practice);
+              }}
+              style={{ marginTop: space.xxs }}
+            />
+          </Card>
+        ) : null}
       </View>
     </Screen>
   );

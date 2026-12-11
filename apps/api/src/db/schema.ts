@@ -465,6 +465,7 @@ export const userAiDailyQuota = sqliteTable(
     quotaDate: text('quota_date').notNull(),
     textQueriesUsed: integer('text_queries_used').notNull().default(0),
     photoQueriesUsed: integer('photo_queries_used').notNull().default(0),
+    coachQueriesUsed: integer('coach_queries_used').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.userId, t.quotaDate] })]
 );
@@ -680,3 +681,40 @@ export const parentChangeRequests = sqliteTable('parent_change_requests', {
     .notNull()
     .default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`),
 });
+
+// -----------------------------------------------------------------------------
+// Səhvimi tap — səhv cavabdan sonra başlayan qısa diaqnostika axını
+// -----------------------------------------------------------------------------
+
+export const mistakeDiagnoses = sqliteTable(
+  'mistake_diagnoses',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    questionId: text('question_id')
+      .notNull()
+      .references(() => questions.id, { onDelete: 'cascade' }),
+    topicId: text('topic_id')
+      .notNull()
+      .references(() => topics.id, { onDelete: 'cascade' }),
+    subjectId: text('subject_id').notNull(),
+    chosenAnswer: text('chosen_answer'),
+    probeText: text('probe_text').notNull(),
+    studentReply: text('student_reply'),
+    stuckPoint: text('stuck_point'),
+    explanationText: text('explanation_text'),
+    status: text('status', { enum: ['probe', 'explained', 'resolved'] })
+      .notNull()
+      .default('probe'),
+    createdAt: text('created_at')
+      .notNull()
+      .default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`),
+    resolvedAt: text('resolved_at'),
+  },
+  (t) => [
+    index('idx_mistake_diagnoses_user_status').on(t.userId, t.status),
+    index('idx_mistake_diagnoses_user_topic').on(t.userId, t.topicId, t.status),
+  ]
+);

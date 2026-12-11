@@ -23,6 +23,10 @@ import type {
   InitParentLinkInput,
   LessonCardDto,
   LoginInput,
+  MistakeExplainDto,
+  MistakeProbeDto,
+  MistakeSummaryDto,
+  NotebookScanDto,
   OfflineBundleDto,
   ParentChangeRequestInput,
   ParentLinkStatus,
@@ -33,6 +37,8 @@ import type {
   QuestionSolutionDto,
   RedeemPromoInput,
   RegisterInput,
+  SpeakingFeedbackDto,
+  SpeakingScenarioDto,
   SubjectDiagnosticProfileDto,
   SubjectId,
   SubjectSummary,
@@ -465,6 +471,50 @@ export const api = {
 
     tutor: (payload: AiTutorRequestInput, token: string): Promise<AiTutorResponseDto> =>
       request('/ai/tutor', { method: 'POST', body: payload, token, timeoutMs: 25000 }),
+
+    /** Səhv cavabdan sonra Tusi-nin ilk diaqnostik sualı. */
+    startMistake: (
+      payload: { questionId: string; chosenAnswer?: string },
+      token: string
+    ): Promise<MistakeProbeDto> =>
+      request('/ai/mistakes/start', { method: 'POST', body: payload, token, timeoutMs: 30000 }),
+
+    explainMistake: (id: string, reply: string, token: string): Promise<MistakeExplainDto> =>
+      request('/ai/mistakes/' + encodeURIComponent(id) + '/explain', {
+        method: 'POST',
+        body: { reply },
+        token,
+        timeoutMs: 30000,
+      }),
+
+    mistakes: (token: string): Promise<MistakeSummaryDto> =>
+      request('/ai/mistakes', { token }),
+
+    /** Dəftərdəki əlyazmanı skan edib addımları yoxlayır. */
+    scanNotebook: (
+      payload: { imageBase64: string; mimeType: string; questionId?: string },
+      token: string
+    ): Promise<NotebookScanDto> =>
+      request('/ai/notebook/scan', {
+        method: 'POST',
+        body: payload,
+        token,
+        timeoutMs: 45000,
+      }),
+
+    speakingScenario: (token: string, offset = 0): Promise<SpeakingScenarioDto> =>
+      request(`/ai/speaking/scenario?offset=${offset}`, { token }),
+
+    speakingAnswer: (
+      payload: { scenarioId: string; audioBase64: string; mimeType: string },
+      token: string
+    ): Promise<SpeakingFeedbackDto> =>
+      request('/ai/speaking/answer', {
+        method: 'POST',
+        body: payload,
+        token,
+        timeoutMs: 45000,
+      }),
   },
 
   exams: {

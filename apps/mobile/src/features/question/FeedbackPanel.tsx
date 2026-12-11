@@ -16,6 +16,8 @@ export interface FeedbackPanelProps {
   correctAnswerText?: string | null;
   /** "Müəllimdən ipucu al" düyməsinin hərəkəti. */
   onRequestHint?: () => void;
+  /** Səhv cavabda "səhvimi tap" diaqnostikasını açır. */
+  onAskTusi?: () => void;
 }
 
 /** Cavab yoxlandıqdan sonra çıxan nəticə paneli — təzyiqsiz, izahatlı. */
@@ -25,6 +27,7 @@ export function FeedbackPanel({
   distractorNote,
   correctAnswerText,
   onRequestHint,
+  onAskTusi,
 }: FeedbackPanelProps) {
   const { p } = useTheme();
   // Səhv cavabda əvvəlcə iri, üzgün Tusi anı göstərilir; bağlananda həll yolu görünür.
@@ -120,6 +123,15 @@ export function FeedbackPanel({
             </Txt>
             <FormattedText text={distractorNote} variant="footnote" />
           </View>
+        ) : null}
+
+        {onAskTusi && !isCorrect ? (
+          <Button
+            label="Tusi ilə səhvimi tap"
+            size="md"
+            onPress={onAskTusi}
+            style={{ marginTop: space.xxs }}
+          />
         ) : null}
 
         {onRequestHint ? (

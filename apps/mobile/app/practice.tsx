@@ -9,6 +9,7 @@ import type {
   SubjectId,
 } from '@biliklab/shared';
 import { AiTutorDrawer } from '../src/components/AiTutorDrawer';
+import { MistakeCoachSheet } from '../src/features/mistake/MistakeCoachSheet';
 import type { AiTutorQuestionContext } from '../src/components/AiTutorDrawer';
 import { ApiError, api } from '../src/lib/api';
 import { useAppStore } from '../src/store/useAppStore';
@@ -87,6 +88,7 @@ export default function PracticeScreen() {
   const [checkError, setCheckError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [hintOpen, setHintOpen] = useState(false);
+  const [mistakeOpen, setMistakeOpen] = useState(false);
   const [usedHintIds, setUsedHintIds] = useState<Record<string, boolean>>({});
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -533,6 +535,7 @@ export default function PracticeScreen() {
               distractorNote={currentChecked.distractorNote}
               correctAnswerText={currentChecked.isCorrect ? null : currentChecked.correctAnswerText}
               onRequestHint={() => setHintOpen(true)}
+              onAskTusi={() => setMistakeOpen(true)}
             />
           ) : null}
         </ScrollView>
@@ -564,6 +567,27 @@ export default function PracticeScreen() {
         onClose={() => setHintOpen(false)}
         context={hintContext}
         onHintUsed={() => setUsedHintIds((prev) => ({ ...prev, [current.id]: true }))}
+      />
+
+      <MistakeCoachSheet
+        visible={mistakeOpen}
+        onClose={() => setMistakeOpen(false)}
+        target={
+          currentChecked && !currentChecked.isCorrect
+            ? {
+                questionId: current.id,
+                chosenKey:
+                  typeof answers[current.id] === 'string' ? (answers[current.id] as string) : null,
+                topicTitleAz: current.topicTitleAz,
+              }
+            : null
+        }
+        onRetry={(retry) => {
+          void loadSession(
+            { topicId: retry.topicId, titleAz: retry.titleAz, subjectId: retry.subjectId },
+            'topic'
+          );
+        }}
       />
     </SafeAreaView>
   );

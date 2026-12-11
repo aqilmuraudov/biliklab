@@ -207,3 +207,40 @@ export type RedeemPromoInput = z.infer<typeof redeemPromoSchema>;
 export type CreateCheckoutInput = z.infer<typeof createCheckoutSchema>;
 export type AdminCreateQuestionInput = z.infer<typeof adminCreateQuestionSchema>;
 export type ActivityHistoryQueryInput = z.infer<typeof activityHistoryQuerySchema>;
+
+/* ------------------------------------------------------------------ */
+/* Tusi köməkçi axınları: səhvimi tap, dəftər, danışıq                 */
+/* ------------------------------------------------------------------ */
+
+export const mistakeProbeSchema = z.object({
+  questionId: z.string().min(1, 'Sual seçilməyib'),
+  chosenAnswer: z.string().trim().max(300).optional(),
+});
+
+export const mistakeExplainSchema = z.object({
+  reply: z.string().trim().min(2, 'Cavabını yaz').max(600),
+});
+
+export const notebookScanSchema = z.object({
+  imageBase64: z.string().min(100, 'Şəkil oxunmadı').max(8_000_000),
+  mimeType: z.string().max(60).default('image/jpeg'),
+  questionId: z.string().min(1).optional(),
+  topicId: z.string().min(1).optional(),
+});
+
+export const speakingAnswerSchema = z
+  .object({
+    scenarioId: z.string().min(1).max(60),
+    transcript: z.string().trim().max(2000).optional(),
+    audioBase64: z.string().min(100, 'Səs oxunmadı').max(8_000_000).optional(),
+    mimeType: z.string().max(60).default('audio/m4a'),
+  })
+  .refine((value) => Boolean(value.transcript) || Boolean(value.audioBase64), {
+    message: 'Danışıq cavabı boşdur',
+    path: ['transcript'],
+  });
+
+export type MistakeProbeInput = z.infer<typeof mistakeProbeSchema>;
+export type MistakeExplainInput = z.infer<typeof mistakeExplainSchema>;
+export type NotebookScanInput = z.infer<typeof notebookScanSchema>;
+export type SpeakingAnswerInput = z.infer<typeof speakingAnswerSchema>;

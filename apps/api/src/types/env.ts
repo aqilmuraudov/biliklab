@@ -44,6 +44,9 @@ export interface Env {
   CODE_WORKER_GITHUB_TOKEN?: string;
   AI_MODEL?: string;
   AI_FALLBACK_MODEL?: string;
+  AI_COACH_MODEL?: string;
+  AI_OCR_MODEL?: string;
+  AI_TRANSCRIBE_MODEL?: string;
   WHATSAPP_APP_SECRET?: string;
   WHATSAPP_VERIFY_TOKEN?: string;
   GOOGLE_CLIENT_ID?: string;

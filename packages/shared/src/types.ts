@@ -294,6 +294,9 @@ export interface AiQuotaDto {
   textRemaining: number;
   photoUsed: number;
   photoLimit: number;
+  /** "Səhvimi tap" və danışıq məşqi üçün ayrıca gündəlik limit. */
+  coachUsed: number;
+  coachLimit: number;
 }
 
 export type AiMood = 'happy' | 'calm' | 'cheer' | 'think' | 'encourage';
@@ -493,6 +496,8 @@ export interface TodayOverviewDto {
   subjects: SubjectReadinessDto[];
   recommendations: TodayRecommendationDto[];
   week: DayActivityDto[];
+  /** Proqnoz baldan birbaşa bugünkü məşqə aparan qısa yol. */
+  focus: TodayFocusDto | null;
 }
 
 export type ActivityRange = 'week' | 'month' | 'year';
@@ -514,4 +519,104 @@ export interface ActivityHistoryDto {
   buckets: Array<DayActivityDto & { label: string }>;
   totals: ActivityTotalsDto;
   previousTotals: ActivityTotalsDto;
+}
+
+/**
+ * "Hədəfə gedən ən qısa yol": bu gün hansı mövzuda neçə sual işləmək lazımdır
+ * və bunun səbəbi. `reason` həmişə real məlumatdan qurulur, şablon söz deyil.
+ */
+export interface TodayFocusDto {
+  topicId: string;
+  topicTitleAz: string;
+  subjectId: SubjectId;
+  questionCount: number;
+  estimatedMinutes: number;
+  reason: string;
+  gapPoints: number | null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Səhvimi tap — səhv cavabdan sonra Tusi ilə diaqnostika              */
+/* ------------------------------------------------------------------ */
+
+export interface MistakeProbeDto {
+  id: string;
+  /** Tusi-nin şagirdə verdiyi qısa sual. */
+  probe: string;
+  /** Mövzunun adı, başlıq üçün. */
+  topicTitleAz: string;
+}
+
+export interface MistakeExplainDto {
+  id: string;
+  /** Şagirdin harada ilişdiyi — bir cümlə. */
+  stuckPoint: string;
+  /** Düzgün həllin qısa addımları. */
+  steps: string[];
+  retryTopicId: string;
+  retryTopicTitleAz: string;
+  retrySubjectId: SubjectId;
+}
+
+export interface MistakeTopicGroupDto {
+  topicId: string;
+  topicTitleAz: string;
+  subjectId: SubjectId;
+  count: number;
+}
+
+export interface MistakeSummaryDto {
+  open: MistakeTopicGroupDto[];
+  openTotal: number;
+  resolvedThisWeek: number;
+  resolvedTotal: number;
+}
+
+/* ------------------------------------------------------------------ */
+/* Dəftərini çək — əlyazma həllin addım-addım yoxlanması                */
+/* ------------------------------------------------------------------ */
+
+export type NotebookStepStatus = 'ok' | 'first_error' | 'unclear';
+
+export interface NotebookStepDto {
+  index: number;
+  text: string;
+  status: NotebookStepStatus;
+  note: string | null;
+}
+
+export interface NotebookScanDto {
+  steps: NotebookStepDto[];
+  firstErrorIndex: number | null;
+  guidance: string;
+  ocrText: string;
+  /** OCR nəticəsi qeyri-müəyyəndirsə "low" — şagirdə dürüst deyilir. */
+  confidence: 'high' | 'low';
+}
+
+/* ------------------------------------------------------------------ */
+/* 60 saniyəlik İngilis dili danışıq məşqi                             */
+/* ------------------------------------------------------------------ */
+
+export interface SpeakingScenarioDto {
+  id: string;
+  titleAz: string;
+  scenarioAz: string;
+  promptEn: string;
+  starters: string[];
+  seconds: number;
+}
+
+export interface SpeakingCorrectionDto {
+  before: string;
+  after: string;
+  noteAz: string;
+}
+
+export interface SpeakingFeedbackDto {
+  transcript: string;
+  corrections: SpeakingCorrectionDto[];
+  modelAnswer: string;
+  praiseAz: string;
+  words: number;
 }

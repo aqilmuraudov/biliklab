@@ -28,8 +28,8 @@ export type ReportFrequency = (typeof REPORT_FREQUENCIES)[number];
 export const SUBSCRIPTION_PRICE_QEPIK = 500; // 5.00 AZN
 
 export const AI_DAILY_QUOTA = {
-  free: { text: 2, photo: 0 },
-  pro: { text: 15, photo: 3 },
+  free: { text: 2, photo: 0, coach: 6 },
+  pro: { text: 15, photo: 3, coach: 20 },
 } as const;
 
 export const SUBJECT_META: Record<

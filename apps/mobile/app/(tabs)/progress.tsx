@@ -2,8 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, RefreshControl, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ArrowDown, ArrowUp, Compass, Lock, Timer } from 'lucide-react-native';
-import type { ActivityHistoryDto, ActivityRange, ActivityTotalsDto, ExamSummaryDto } from '@biliklab/shared';
+import { ArrowDown, ArrowUp, Compass, Lightbulb, Lock, RotateCcw, Timer } from 'lucide-react-native';
+import type {
+  ActivityHistoryDto,
+  ActivityRange,
+  ActivityTotalsDto,
+  ExamSummaryDto,
+  MistakeSummaryDto,
+} from '@biliklab/shared';
 import { ApiError, api } from '../../src/lib/api';
 import { ROUTES } from '../../src/lib/routes';
 import { useAppStore } from '../../src/store/useAppStore';
@@ -39,21 +45,24 @@ export default function ProgressScreen() {
 
   const accessToken = useAppStore((state) => state.accessToken);
   const isPro = useAppStore((state) => state.user.isPro);
+  const setPendingPracticeTopic = useAppStore((state) => state.setPendingPracticeTopic);
 
   const [range, setRange] = useState<ActivityRange>('week');
   const [history, setHistory] = useState<ActivityHistoryDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [exams, setExams] = useState<ExamSummaryDto[] | null>(null);
+  const [mistakes, setMistakes] = useState<MistakeSummaryDto | null>(null);
 
   const load = useCallback(
     async (spinner: boolean) => {
       if (!accessToken) return;
       if (spinner) setRefreshing(true);
       try {
-        const [activity, examList] = await Promise.allSettled([
+        const [activity, examList, mistakeSummary] = await Promise.allSettled([
           api.activity.history(range, accessToken),
           api.exams.list(),
+          api.ai.mistakes(accessToken),
         ]);
 
         if (activity.status === 'fulfilled') {
@@ -65,6 +74,7 @@ export default function ProgressScreen() {
         }
 
         if (examList.status === 'fulfilled') setExams(examList.value);
+        if (mistakeSummary.status === 'fulfilled') setMistakes(mistakeSummary.value);
       } finally {
         if (spinner) setRefreshing(false);
       }
@@ -180,6 +190,48 @@ export default function ProgressScreen() {
           mood="happy"
         />
       )}
+
+      {/* "Səhvimi tap" — köməksiz həll edilən səhvlər və açıq mövzular */}
+      {mistakes && (mistakes.openTotal > 0 || mistakes.resolvedTotal > 0) ? (
+        <View style={{ marginTop: space.xxl }}>
+          <SectionHeader title="Səhvlərim" />
+          {mistakes.open.length > 0 ? (
+            <View style={{ gap: space.xs }}>
+              {mistakes.open.slice(0, 3).map((group) => (
+                <ActionCard
+                  key={group.topicId}
+                  icon={Lightbulb}
+                  color={p.accent}
+                  eyebrow="Tusi ilə təkrar"
+                  title={group.topicTitleAz}
+                  meta={`${group.count} açıq səhv. Bir də işləyək.`}
+                  onPress={() => {
+                    setPendingPracticeTopic({
+                      topicId: group.topicId,
+                      titleAz: group.topicTitleAz,
+                      subjectId: group.subjectId,
+                    });
+                    router.push(ROUTES.practice);
+                  }}
+                />
+              ))}
+            </View>
+          ) : null}
+
+          {mistakes.resolvedTotal > 0 ? (
+            <Card padding="md" style={{ marginTop: mistakes.open.length > 0 ? space.sm : 0 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                <RotateCcw size={18} color={p.positive} />
+                <Txt variant="footnote" style={{ flex: 1 }}>
+                  {mistakes.resolvedThisWeek > 0
+                    ? `Son 7 gündə ${mistakes.resolvedThisWeek} səhvi köməksiz həll etdin.`
+                    : `Ümumilikdə ${mistakes.resolvedTotal} səhvi köməksiz həll etmisən.`}
+                </Txt>
+              </View>
+            </Card>
+          ) : null}
+        </View>
+      ) : null}
 
       {/* Səviyyə testi — ana ekranda yalnız ilk gün, burada isə həmişə */}
       <View style={{ marginTop: space.xxl }}>

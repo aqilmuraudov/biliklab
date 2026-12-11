@@ -12,11 +12,12 @@ import {
   SUBJECT_META,
   type SubjectId,
   type SubjectReadinessDto,
+  type TodayFocusDto,
   type TodayOverviewDto,
   type TodayRecommendationDto,
   type WeakTopicRadarItem,
 } from '@biliklab/shared';
-import { and, asc, eq, gte } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import * as schema from '../db/schema';
 import {
@@ -197,9 +198,112 @@ dashboardRoutes.get('/today', requireAuth, async (c) => {
       ).totalScore
     : null;
 
+  /**
+   * "Hədəfə gedən ən qısa yol": proqnoz baldan birbaşa bugünkü məşqə aparan
+   * tək mövzu. Prioritet: açıq səhvlər → mövzu dəqiqliyi → ustalıq → açılmamış mövzu.
+   */
+  const openMistakeRows = await db
+    .select({
+      topicId: schema.mistakeDiagnoses.topicId,
+      count: sql<number>`count(*)`,
+    })
+    .from(schema.mistakeDiagnoses)
+    .where(
+      and(
+        eq(schema.mistakeDiagnoses.userId, userId),
+        inArray(schema.mistakeDiagnoses.status, ['probe', 'explained'])
+      )
+    )
+    .groupBy(schema.mistakeDiagnoses.topicId)
+    .all();
+
+  const openMistakesByTopic = new Map(
+    openMistakeRows.map((row) => [row.topicId, Number(row.count ?? 0)])
+  );
+
+  let focusTopic: (typeof publishedTopics)[number] | null = null;
+  let focusReason = '';
+  let focusQuestionCount = 3;
+
+  const topicWithMistakes = publishedTopics
+    .filter((topic) => (openMistakesByTopic.get(topic.id) ?? 0) > 0)
+    .sort((a, b) => (openMistakesByTopic.get(b.id) ?? 0) - (openMistakesByTopic.get(a.id) ?? 0))[0];
+
+  if (topicWithMistakes) {
+    const count = openMistakesByTopic.get(topicWithMistakes.id) ?? 0;
+    focusTopic = topicWithMistakes;
+    focusQuestionCount = Math.min(5, Math.max(3, count + 1));
+    focusReason = `${count} səhv cavabın bu mövzudadır. Həmin addımları bir də işləyək.`;
+  }
+
+  if (!focusTopic) {
+    const weakAccuracy = publishedTopics
+      .map((topic) => ({ topic, mastery: masteryByTopic.get(topic.id) }))
+      .filter(
+        (row) =>
+          row.mastery !== undefined &&
+          row.mastery.questionsAttempted >= 3 &&
+          row.mastery.questionsCorrect / row.mastery.questionsAttempted < 0.7
+      )
+      .sort(
+        (a, b) =>
+          a.mastery!.questionsCorrect / a.mastery!.questionsAttempted -
+          b.mastery!.questionsCorrect / b.mastery!.questionsAttempted
+      )[0];
+
+    if (weakAccuracy) {
+      const mastery = weakAccuracy.mastery!;
+      focusTopic = weakAccuracy.topic;
+      focusReason = `Bu mövzuda ${mastery.questionsAttempted} sualdan ${mastery.questionsCorrect} düzgün cavab.`;
+    }
+  }
+
+  if (!focusTopic) {
+    const lowMastery = publishedTopics
+      .map((topic) => ({ topic, mastery: masteryByTopic.get(topic.id) }))
+      .filter(
+        (row) =>
+          row.mastery !== undefined &&
+          row.mastery.questionsAttempted > 0 &&
+          row.mastery.masteryScore < 60
+      )
+      .sort((a, b) => a.mastery!.masteryScore - b.mastery!.masteryScore)[0];
+
+    if (lowMastery) {
+      focusTopic = lowMastery.topic;
+      focusReason = `Ustalıq ${Math.round(lowMastery.mastery!.masteryScore)}%. Bir neçə sualla yuxarı qalxır.`;
+    }
+  }
+
+  if (!focusTopic) {
+    const unseen = publishedTopics.find((topic) => {
+      const mastery = masteryByTopic.get(topic.id);
+      return !mastery || (mastery.lessonCompleted !== 1 && mastery.questionsAttempted === 0);
+    });
+    if (unseen) {
+      focusTopic = unseen;
+      focusReason = 'Bu mövzu hələ açılmayıb. İlk addım buradadır.';
+    }
+  }
+
+  const focus: TodayFocusDto | null =
+    focusTopic && zone !== 'overload'
+      ? {
+          topicId: focusTopic.id,
+          topicTitleAz: focusTopic.titleAz,
+          subjectId: focusTopic.subjectId as SubjectId,
+          questionCount: focusQuestionCount,
+          estimatedMinutes: focusQuestionCount * 2,
+          reason: focusReason,
+          gapPoints:
+            predictedScore !== null
+              ? Math.max(0, Math.round(user.targetScore - predictedScore))
+              : null,
+        }
+      : null;
+
   // Build 1..3 prioritized recommendations from real user state
-  const recommendations: TodayRecommendationDto[] = [];
-  const recommendedTopicIds = new Set<string>();
+  const recommendations: TodayRecommendationDto[] = [];  const recommendedTopicIds = new Set<string>();
 
   if (zone === 'overload') {
     recommendations.push({
@@ -354,6 +458,7 @@ dashboardRoutes.get('/today', requireAuth, async (c) => {
     subjects,
     recommendations: recommendations.slice(0, 3),
     week,
+    focus,
   };
 
   return c.json(overview, 200);

@@ -299,6 +299,7 @@ practiceRoutes.post('/attempts/submit', requireAuth, async (c) => {
   const solutions: QuestionSolutionDto[] = [];
   const answerRowsToInsert: (typeof schema.attemptAnswers.$inferInsert)[] = [];
   const topicAggregates = new Map<string, TopicMasteryAggregate>();
+  const unaidedCorrectTopicIds = new Set<string>();
 
   const attemptId = crypto.randomUUID();
 
@@ -324,6 +325,9 @@ practiceRoutes.post('/attempts/submit', requireAuth, async (c) => {
       blankCount += 1;
     } else if (isCorrect) {
       correctCount += 1;
+      if (!submitted.usedAiHint) {
+        unaidedCorrectTopicIds.add(question.topicId);
+      }
     } else {
       wrongCount += 1;
     }
@@ -388,6 +392,23 @@ practiceRoutes.post('/attempts/submit', requireAuth, async (c) => {
   }
 
   await updateUserTopicMastery(db, userId, topicAggregates, nowIso);
+
+  /**
+   * "Səhvimi tap" qeydləri köməksiz düzgün cavabdan sonra bağlanır — İnkişaf
+   * ekranındakı "köhnə səhvləri özün həll etdin" göstəricisi buradan qidalanır.
+   */
+  if (unaidedCorrectTopicIds.size > 0) {
+    await db
+      .update(schema.mistakeDiagnoses)
+      .set({ status: 'resolved', resolvedAt: nowIso })
+      .where(
+        and(
+          eq(schema.mistakeDiagnoses.userId, userId),
+          inArray(schema.mistakeDiagnoses.topicId, [...unaidedCorrectTopicIds]),
+          inArray(schema.mistakeDiagnoses.status, ['probe', 'explained'])
+        )
+      );
+  }
 
   const studyMinutes =
     input.durationSeconds > 0 ? Math.max(1, Math.round(input.durationSeconds / 60)) : 0;

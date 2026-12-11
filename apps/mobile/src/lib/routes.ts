@@ -27,6 +27,8 @@ export const ROUTES = {
   progress: route('/(tabs)/progress'),
   diagnostic: route('/diagnostic'),
   tutor: route('/tutor'),
+  notebook: route('/notebook'),
+  speaking: route('/speaking'),
   exam: (examId: string): AppHref => route(`/exam/${encodeURIComponent(examId)}`),
   lesson: (topicId: string): AppHref => route(`/lesson/${encodeURIComponent(topicId)}`),
 };
