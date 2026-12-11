@@ -23,6 +23,7 @@ import { buildTopicStatusMap, flattenTopics } from '../../src/features/learn/roa
 import type { TopicStatus } from '../../src/features/learn/roadmap';
 import { useRoadmap } from '../../src/features/learn/useRoadmap';
 import { TopicPath } from '../../src/features/learn/TopicPath';
+import type { PathStepContext } from '../../src/features/learn/TopicPath';
 import { TopicSheet } from '../../src/features/learn/TopicSheet';
 import { SUBJECT_ICON } from '../../src/features/subjects';
 import { tapFeedback } from '../../src/lib/haptics';
@@ -38,7 +39,11 @@ export default function LearnScreen() {
   const setPendingPracticeTopic = useAppStore((state) => state.setPendingPracticeTopic);
 
   const { units, error, loading, reload } = useRoadmap(selectedSubject);
-  const [sheet, setSheet] = useState<{ topic: TopicSummary; status: TopicStatus } | null>(null);
+  const [sheet, setSheet] = useState<{
+    topic: TopicSummary;
+    status: TopicStatus;
+    step: PathStepContext & { unitTitle: string; unitIndex: number };
+  } | null>(null);
 
   if (!accessToken) {
     return (
@@ -200,7 +205,9 @@ export default function LearnScreen() {
               statusMap={statusMap}
               numberOf={numberOf}
               color={color}
-              onSelect={(topic, status) => setSheet({ topic, status })}
+              onSelect={(topic, status, step) =>
+                setSheet({ topic, status, step: { ...step, unitTitle: unit.titleAz, unitIndex: unitIndex } })
+              }
             />
           ))}
 
@@ -218,6 +225,7 @@ export default function LearnScreen() {
       <TopicSheet
         topic={sheet?.topic ?? null}
         status={sheet?.status ?? null}
+        step={sheet?.step ?? null}
         color={color}
         onClose={() => setSheet(null)}
         onOpenLesson={openLesson}
@@ -240,7 +248,7 @@ function UnitSection({
   statusMap: Map<string, TopicStatus>;
   numberOf: Map<string, number>;
   color: string;
-  onSelect: (topic: TopicSummary, status: TopicStatus) => void;
+  onSelect: (topic: TopicSummary, status: TopicStatus, step: PathStepContext) => void;
 }) {
   const { p } = useTheme();
   const done = unit.topics.filter((t) => t.lessonCompleted === true).length;
@@ -248,14 +256,7 @@ function UnitSection({
 
   return (
     <View style={{ marginTop: space.xxl }}>
-      <View
-        style={{
-          backgroundColor: withAlpha(color, 0.1),
-          borderRadius: radius.lg,
-          padding: space.md,
-          gap: space.xs,
-        }}
-      >
+      <View style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
           <Txt variant="caption" color={color}>
             BÖLMƏ {index + 1}
@@ -266,7 +267,9 @@ function UnitSection({
             {done}/{unit.topics.length}
           </Txt>
         </View>
-        <Txt variant="title3">{unit.titleAz}</Txt>
+        <Txt variant="footnote" tone="secondary">
+          {unit.titleAz}
+        </Txt>
         <ProgressLine value={unit.topics.length > 0 ? (done / unit.topics.length) * 100 : 0} color={color} />
       </View>
 
@@ -277,7 +280,7 @@ function UnitSection({
           number: numberOf.get(topic.id) ?? 0,
         }))}
         color={color}
-        onSelect={onSelect}
+        onSelect={(topic, status, step) => onSelect(topic, status, step)}
       />
     </View>
   );

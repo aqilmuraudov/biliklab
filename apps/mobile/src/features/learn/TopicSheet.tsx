@@ -10,13 +10,29 @@ export interface TopicSheetProps {
   topic: TopicSummary | null;
   status: TopicStatus | null;
   color: string;
+  /** Addım məntiqi: bölmə daxilində yer və növbəti mövzu. */
+  step?: {
+    position: number;
+    total: number;
+    nextTitle: string | null;
+    unitTitle: string;
+    unitIndex: number;
+  } | null;
   onClose: () => void;
   onOpenLesson: (topicId: string) => void;
   onPractice: (topic: TopicSummary) => void;
 }
 
 /** Düyünə toxunanda açılan alt panel: mövzu adı, müddət, vəziyyət və hərəkət. */
-export function TopicSheet({ topic, status, color, onClose, onOpenLesson, onPractice }: TopicSheetProps) {
+export function TopicSheet({
+  topic,
+  status,
+  color,
+  step,
+  onClose,
+  onOpenLesson,
+  onPractice,
+}: TopicSheetProps) {
   const { p } = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -69,6 +85,17 @@ export function TopicSheet({ topic, status, color, onClose, onOpenLesson, onPrac
 
           {topic ? (
             <>
+              {step ? (
+                <View style={{ gap: 2 }}>
+                  <Txt variant="caption" tone="secondary">
+                    BÖLMƏ {step.unitIndex + 1} · {step.position}/{step.total}
+                  </Txt>
+                  <Txt variant="footnote" tone="secondary">
+                    {step.unitTitle}
+                  </Txt>
+                </View>
+              ) : null}
+
               <Txt variant="title2">{topic.titleAz}</Txt>
 
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xxs }}>
@@ -87,6 +114,26 @@ export function TopicSheet({ topic, status, color, onClose, onOpenLesson, onPrac
                     ? 'Bu mövzunu bitirmisən. İstəsən yenidən oxu, istəsən suallarla möhkəmlət.'
                     : 'Kart-kart oxuyacaqsan, sonunda qısa yoxlama sualı olacaq.'}
               </Txt>
+
+              {step ? (
+                <View
+                  style={{
+                    backgroundColor: p.surface,
+                    borderRadius: radius.md,
+                    padding: space.sm,
+                    gap: 2,
+                  }}
+                >
+                  <Txt variant="caption" tone="secondary">
+                    NÖVBƏTİ ADDIM
+                  </Txt>
+                  <Txt variant="footnote">
+                    {step.nextTitle
+                      ? `Sonra «${step.nextTitle}» gəlir.`
+                      : 'Bölmənin sonuncu mövzusudur.'}
+                  </Txt>
+                </View>
+              ) : null}
 
               <View style={{ gap: space.xs, marginTop: space.xs }}>
                 <Button
